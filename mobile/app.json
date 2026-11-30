@@ -23,7 +23,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0C4B32"
+        "backgroundColor": "#FFFFFF"
       },
       "package": "com.khetivo.app"
     },
