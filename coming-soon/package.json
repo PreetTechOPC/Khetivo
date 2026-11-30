@@ -9,7 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@types/nodemailer": "^8.0.2",
     "next": "16.4.6",
+    "node-appwrite": "^32.5.0",
+    "nodemailer": "^10.6.2",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
