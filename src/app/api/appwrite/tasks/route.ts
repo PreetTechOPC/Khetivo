@@ -12,8 +12,11 @@ export async function GET(req: NextRequest) {
     const userId = searchParams.get("userId");
 
     const queries: string[] = [Query.limit(100), Query.orderDesc("$createdAt")];
-    if (farmId) queries.push(Query.equal("farmId", farmId));
-    if (userId) queries.push(Query.equal("userId", userId));
+    if (farmId && farmId !== "all") {
+      queries.push(Query.equal("farmId", farmId));
+    } else if (userId) {
+      queries.push(Query.equal("userId", userId));
+    }
 
     const response = await databases.listDocuments(
       APPWRITE_CONFIG.DATABASE_ID,
@@ -69,6 +72,18 @@ export async function POST(req: NextRequest) {
       mappedStatus = "To Do";
     }
 
+    let parsedDueDate = new Date().toISOString();
+    try {
+      if (dueDate) {
+        const d = new Date(dueDate);
+        if (!isNaN(d.getTime())) {
+          parsedDueDate = d.toISOString();
+        }
+      }
+    } catch {
+      parsedDueDate = new Date().toISOString();
+    }
+
     const doc = await databases.createDocument(
       APPWRITE_CONFIG.DATABASE_ID,
       APPWRITE_CONFIG.COLLECTIONS.TASKS,
@@ -80,7 +95,7 @@ export async function POST(req: NextRequest) {
         category,
         priority,
         status: mappedStatus,
-        dueDate: new Date(dueDate).toISOString(),
+        dueDate: parsedDueDate,
         assignedTo,
         zone,
         crop,

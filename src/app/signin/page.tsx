@@ -76,6 +76,7 @@ export default function SignInPage() {
         phone: data.user.phone,
         email: data.user.email,
         provider: "phone",
+        userId: data.user.id,
       });
 
       setSuccess(true);
@@ -259,16 +260,12 @@ export default function SignInPage() {
                       >
                         Password
                       </label>
-                      <a
-                        href="#forgot"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          alert("A password reset link will be sent to your registered contact.");
-                        }}
-                        className="text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-primary)] transition-colors"
+                      <Link
+                        href="/reset-password"
+                        className="text-[11px] text-[var(--color-primary)] hover:underline transition-colors"
                       >
                         Forgot password?
-                      </a>
+                      </Link>
                     </div>
                     <div className="relative">
                       <input

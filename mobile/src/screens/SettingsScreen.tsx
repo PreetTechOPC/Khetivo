@@ -191,6 +191,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   Official details used on mandi dispatch slips and GST receipts
                 </Text>
               </View>
+            console.log("🚀 ~ SettingsScreen ~ View:", View)
             </View>
 
             <View style={styles.verifiedBadge}>

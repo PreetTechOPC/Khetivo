@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import {
   LayoutDashboard,
@@ -605,6 +605,8 @@ export default function AdminPage() {
 
   // Field Visits & Leads Pipeline State
   const [fieldVisits, setFieldVisits] = useState<FieldVisitLead[]>(INITIAL_FIELD_VISITS);
+  const [isRefreshingVisits, setIsRefreshingVisits] = useState(false);
+  const visitsHydratedRef = useRef(false);
   const [visitSearch, setVisitSearch] = useState("");
   const [visitStatusFilter, setVisitStatusFilter] = useState("all");
   const [selectedVisitModal, setSelectedVisitModal] = useState<FieldVisitLead | null>(null);
@@ -694,6 +696,7 @@ export default function AdminPage() {
       if (savedCrops) setCrops(JSON.parse(savedCrops));
       const savedVisits = localStorage.getItem("khetivo_admin_visits");
       if (savedVisits) setFieldVisits(JSON.parse(savedVisits));
+      visitsHydratedRef.current = true;
       const savedLocConfig = localStorage.getItem("khetivo_field_visit_locations");
       if (savedLocConfig) {
         try {
@@ -1005,11 +1008,84 @@ export default function AdminPage() {
   }, [crops]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !visitsHydratedRef.current) return;
     try {
       localStorage.setItem("khetivo_admin_visits", JSON.stringify(fieldVisits));
     } catch (e) { }
   }, [fieldVisits]);
+
+  const refreshFieldVisits = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setIsRefreshingVisits(true);
+    try {
+      const res = await fetch("/api/appwrite/support", { cache: "no-store" });
+      if (!res.ok) return;
+      const supportData = await res.json();
+      if (supportData && Array.isArray(supportData.fieldVisits)) {
+        const mappedVisits: FieldVisitLead[] = supportData.fieldVisits.map((v: any) => ({
+          id: v.$id || v.id,
+          leadSource: "Farmer App",
+          farmerName: v.farmerName || "Farmer",
+          phone: v.phone || "+91 9814054321",
+          farmName: v.farmName || "Main Farm",
+          plotLandmark: v.plotLandmark || "",
+          crop: v.crop || "Wheat",
+          reason: v.reason || "Field Diagnostic",
+          scheduledDate: v.scheduledDate ? String(v.scheduledDate).split("T")[0] : "2026-11-22",
+          timeSlot: v.timeSlot || "Morning",
+          tier: v.tier || "Standard Diagnostic",
+          fee: Number(v.fee) || 499,
+          paymentStatus: v.paymentStatus || "Pending",
+          workflowStage: v.workflowStage || "Requested",
+          assignedSpecialist: v.assignedSpecialist || "PAU Specialist",
+          notes: v.notes || "",
+        }));
+
+        setFieldVisits((prev) => {
+          let localVisits: FieldVisitLead[] = [];
+          try {
+            const raw = localStorage.getItem("khetivo_admin_visits");
+            if (raw) localVisits = JSON.parse(raw);
+          } catch {}
+          const sourcePrev = localVisits.length > 0 ? localVisits : prev;
+          const combined = [...mappedVisits];
+          sourcePrev.forEach((p) => {
+            const alreadyInCloud = combined.some(
+              (v) =>
+                v.id === p.id ||
+                ((p.id?.startsWith("FV-LEAD-") || p.id?.startsWith("FV-2026-")) &&
+                  v.phone === p.phone &&
+                  v.farmName === p.farmName &&
+                  v.crop === p.crop)
+            );
+            if (!alreadyInCloud) {
+              combined.push(p);
+            }
+          });
+          visitsHydratedRef.current = true;
+          try {
+            localStorage.setItem("khetivo_admin_visits", JSON.stringify(combined));
+          } catch {}
+          return combined;
+        });
+      }
+    } catch (err) {
+      console.warn("[Admin Field Visits Refresh Error]:", err);
+    } finally {
+      if (showSpinner) setIsRefreshingVisits(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== "field-visits") return;
+    refreshFieldVisits(false);
+    const intervalId = window.setInterval(() => refreshFieldVisits(false), 15000);
+    const onFocus = () => refreshFieldVisits(false);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [activeTab, refreshFieldVisits]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -3458,14 +3534,37 @@ export default function AdminPage() {
                       <option value="Completed">Completed</option>
                     </select>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => refreshFieldVisits(true)}
+                    disabled={isRefreshingVisits}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#DCE6DE] bg-[#FBFDFB] hover:bg-[#E7F3EB] text-[#0C4B32] font-semibold transition-colors cursor-pointer disabled:opacity-60 self-start md:self-auto"
+                  >
+                    <RotateCcw className={`w-3.5 h-3.5 ${isRefreshingVisits ? "animate-spin" : ""}`} />
+                    <span>{isRefreshingVisits ? "Refreshing..." : "Refresh"}</span>
+                  </button>
                 </div>
 
+                {fieldVisits.filter((v) => {
+                  const matchSearch =
+                    v.farmerName.toLowerCase().includes(visitSearch.toLowerCase()) ||
+                    v.phone.includes(visitSearch) ||
+                    v.crop.toLowerCase().includes(visitSearch.toLowerCase());
+                  const matchStatus = visitStatusFilter === "all" || v.workflowStage === visitStatusFilter;
+                  return matchSearch && matchStatus;
+                }).length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-[#E5ECE7] p-8 text-center text-xs text-[#55685D]">
+                    No field visit requests match the current filter.
+                  </div>
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {fieldVisits
                     .filter((v) => {
                       const matchSearch =
                         v.farmerName.toLowerCase().includes(visitSearch.toLowerCase()) ||
-                        v.phone.includes(visitSearch);
+                        v.phone.includes(visitSearch) ||
+                        v.crop.toLowerCase().includes(visitSearch.toLowerCase());
                       const matchStatus = visitStatusFilter === "all" || v.workflowStage === visitStatusFilter;
                       return matchSearch && matchStatus;
                     })
@@ -3505,6 +3604,7 @@ export default function AdminPage() {
                       </div>
                     ))}
                 </div>
+                )}
               </div>
             )}
 

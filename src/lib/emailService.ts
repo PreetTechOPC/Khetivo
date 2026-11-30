@@ -31,6 +31,19 @@ export interface ForgotPasswordEmailPayload {
   expiresInMinutes?: number;
 }
 
+export interface TeamMemberAccessEmailPayload {
+  toEmail: string;
+  memberName: string;
+  phone?: string;
+  invitedByName?: string;
+  farmName: string;
+  designationTitle: string;
+  allowedModules: string[];
+  status?: string;
+  notes?: string;
+  loginUrl?: string;
+}
+
 /**
  * Creates a configured nodemailer transport.
  * Reads custom SMTP credentials if provided in .env.local (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS),
@@ -40,8 +53,8 @@ function getEmailTransporter(): { transporter: Transporter; fromEmail: string } 
   const smtpHost = process.env.SMTP_HOST;
   const smtpPort = Number(process.env.SMTP_PORT) || 587;
   const smtpUser = process.env.SMTP_USER;
-  const smtpPass = process.env.SMTP_PASS;
-  const fromEmail = process.env.SMTP_FROM || "Khetivo Support <support@khetivo.com>";
+  const smtpPass = (process.env.SMTP_PASS || "").replace(/\s+/g, "");
+  const fromEmail = process.env.SMTP_FROM || `Khetivo Support <${smtpUser || "support@khetivo.com"}>`;
 
   let transporter: Transporter;
 
@@ -348,6 +361,130 @@ export async function sendForgotPasswordEmail(payload: ForgotPasswordEmailPayloa
     return { success: true, messageId: info.messageId };
   } catch (err: any) {
     console.error("[Forgot Password Email Send Error]:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+// =============================================================================
+// 4. TEAM MEMBER VERIFICATION & ACCESS GRANTED EMAIL
+// =============================================================================
+const MODULE_LABEL_MAP: Record<string, string> = {
+  dashboard: "Dashboard & Analytics",
+  weather: "Weather & Spray Windows",
+  tasks: "Tasks & Operations",
+  crops: "Crops & Growth Stages",
+  inventory: "Inventory & Stores",
+  equipment: "Equipment & Machinery",
+  financials: "Financials & Mandi",
+  reports: "Reports & Exports",
+  team: "Team & Designations",
+  advisories: "Agronomy Advisories",
+  support: "Support & Field Visits",
+  settings: "Farm Settings",
+};
+
+export async function sendTeamMemberAccessEmail(payload: TeamMemberAccessEmailPayload) {
+  const {
+    toEmail,
+    memberName,
+    phone,
+    invitedByName = "Farm Administrator",
+    farmName,
+    designationTitle,
+    allowedModules = [],
+    status = "Active",
+    notes,
+    loginUrl = "https://khetivo.com/signin",
+  } = payload;
+
+  const { transporter, fromEmail } = getEmailTransporter();
+
+  const moduleLabels = (allowedModules.length > 0 ? allowedModules : ["dashboard"]).map(
+    (m) => MODULE_LABEL_MAP[m] || m.charAt(0).toUpperCase() + m.slice(1)
+  );
+
+  const modulesHtml = moduleLabels
+    .map(
+      (label) =>
+        `<span style="display: inline-block; background: #E7F3EB; color: #0C4B32; border: 1px solid #C6E2D0; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; margin: 4px 6px 4px 0;">✓ ${label}</span>`
+    )
+    .join("");
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F4F8F4; margin: 0; padding: 24px; color: #26352D; }
+    .card { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 18px; border: 1px solid #DCE6DE; padding: 32px; box-shadow: 0 4px 14px rgba(12, 75, 50, 0.06); }
+    .header { border-bottom: 2px solid #E7F3EB; padding-bottom: 20px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
+    .brand { font-size: 24px; font-weight: 800; color: #0C4B32; text-decoration: none; letter-spacing: 0.5px; }
+    .badge { background: #E7F3EB; color: #0C4B32; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+    .greeting { font-size: 21px; font-weight: 800; margin-bottom: 10px; color: #0C4B32; }
+    .highlight-box { background: #F8FAF8; border: 1px solid #E5ECE7; border-radius: 14px; padding: 18px; margin: 20px 0; }
+    .btn { display: inline-block; background: #0C4B32; color: #ffffff !important; padding: 13px 28px; border-radius: 10px; font-weight: 700; font-size: 14px; text-decoration: none; margin-top: 14px; }
+    .footer { text-align: center; margin-top: 32px; padding-top: 20px; border-top: 1px solid #E5ECE7; font-size: 11px; color: #889B90; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="brand">🌾 KHETIVO</div>
+      <span class="badge">${status === "Pending Invite" ? "Email Verification & Invite" : "Team Access Granted ✓"}</span>
+    </div>
+
+    <div class="greeting">Hello ${memberName}, Welcome to the Farm Team!</div>
+    <p style="font-size: 14px; color: #55685D; line-height: 1.6;">
+      <strong>${invitedByName}</strong> has added you as a team member on <strong>Khetivo</strong> and verified your email address (<strong>${toEmail}</strong>). Below are the farm holding and module permissions granted to your account.
+    </p>
+
+    <div class="highlight-box">
+      <div style="font-size: 11px; color: #55685D; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px;">Farm &amp; Role Access Details</div>
+      <div style="font-size: 13px; color: #26352D; margin-bottom: 6px;">• <strong>Assigned Farm Holding:</strong> <span style="color: #0C4B32; font-weight: 700;">${farmName}</span></div>
+      <div style="font-size: 13px; color: #26352D; margin-bottom: 6px;">• <strong>Designation &amp; Role:</strong> <span style="color: #0C4B32; font-weight: 700;">${designationTitle}</span></div>
+      <div style="font-size: 13px; color: #26352D; margin-bottom: 6px;">• <strong>Account Status:</strong> ${status}</div>
+      <div style="font-size: 13px; color: #26352D; margin-bottom: 6px;">• <strong>Login Email:</strong> ${toEmail}</div>
+      ${phone ? `<div style="font-size: 13px; color: #26352D; margin-bottom: 6px;">• <strong>Login Phone:</strong> ${phone}</div>` : ""}
+      ${notes ? `<div style="font-size: 13px; color: #26352D;">• <strong>Operational Scope:</strong> ${notes}</div>` : ""}
+    </div>
+
+    <div style="margin: 20px 0;">
+      <div style="font-size: 12px; font-weight: 700; color: #26352D; margin-bottom: 8px;">
+        Granted Module Access (${moduleLabels.length} of 12 modules):
+      </div>
+      <div>${modulesHtml}</div>
+    </div>
+
+    <p style="font-size: 13px; color: #55685D; line-height: 1.6; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: 12px 14px;">
+      <strong>How to Sign In:</strong> Use your email (<strong>${toEmail}</strong>)${phone ? ` or phone (<strong>${phone}</strong>)` : ""} along with the login password set by your farm administrator.
+    </p>
+
+    <div style="text-align: center; margin: 24px 0 10px;">
+      <a href="${loginUrl}" class="btn">Sign In to Khetivo →</a>
+    </div>
+
+    <div class="footer">
+      <p>Khetivo Precision Agriculture Technologies Pvt. Ltd.<br>
+      Toll-Free Kisan Support: 1800-KHETIVO • Ludhiana, Punjab<br>
+      You received this email because a farm owner granted you team access on Khetivo.</p>
+    </div>
+  </div>
+</body>
+</html>
+  `;
+
+  try {
+    const info = await transporter.sendMail({
+      from: fromEmail,
+      to: toEmail,
+      subject: `[Khetivo Team] Access Granted: ${designationTitle} for ${farmName}`,
+      html: htmlContent,
+    });
+    console.log(`[Team Member Access Email Sent]: To ${toEmail}, MessageId: ${info.messageId || "json-dev"}`);
+    return { success: true, messageId: info.messageId };
+  } catch (err: any) {
+    console.error("[Team Member Access Email Error]:", err);
     return { success: false, error: err.message };
   }
 }

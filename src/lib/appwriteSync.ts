@@ -206,8 +206,11 @@ export async function syncTasksFromAppwrite(farmId?: string, userId?: string): P
   try {
     const uid = userId || getCurrentUserId();
     const params = new URLSearchParams();
-    if (farmId && farmId !== "all") params.append("farmId", farmId);
-    if (uid) params.append("userId", uid);
+    if (farmId && farmId !== "all") {
+      params.append("farmId", farmId);
+    } else if (uid) {
+      params.append("userId", uid);
+    }
 
     const queryString = params.toString();
     const url = queryString ? `/api/appwrite/tasks?${queryString}` : "/api/appwrite/tasks";
@@ -571,6 +574,11 @@ export async function bookFieldVisitInAppwrite(visit: {
   timeSlot: string;
   tier: string;
   fee: number;
+  plotLandmark?: string;
+  workflowStage?: string;
+  paymentStatus?: string;
+  assignedSpecialist?: string;
+  notes?: string;
   userId?: string;
 }): Promise<any | null> {
   try {
@@ -584,6 +592,31 @@ export async function bookFieldVisitInAppwrite(visit: {
     return data.success ? data.fieldVisit : null;
   } catch (err) {
     console.warn("[AppwriteSync] Error booking field visit:", err);
+    return null;
+  }
+}
+
+export async function updateFieldVisitInAppwrite(
+  id: string,
+  updates: {
+    workflowStage?: string;
+    paymentStatus?: string;
+    assignedSpecialist?: string;
+    tier?: string;
+    fee?: number;
+    notes?: string;
+  }
+): Promise<any | null> {
+  try {
+    const res = await fetch("/api/appwrite/support", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "field_visit", id, ...updates }),
+    });
+    const data = await res.json();
+    return data.success ? data.fieldVisit : null;
+  } catch (err) {
+    console.warn("[AppwriteSync] Error updating field visit:", err);
     return null;
   }
 }
@@ -670,11 +703,15 @@ export async function syncTeamFromAppwrite(farmId?: string, userId?: string): Pr
 
 export async function createTeamMemberInAppwrite(member: {
   farmId: string;
+  farmName?: string;
+  invitedByName?: string;
   name: string;
   phone: string;
   email?: string;
+  password?: string;
   roleCategory?: string;
   designationTitle?: string;
+  status?: string;
   allowedModules?: string[];
   userId?: string;
   notes?: string;
@@ -685,6 +722,33 @@ export async function createTeamMemberInAppwrite(member: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...member, userId: uid }),
+    });
+    const data = await res.json();
+    return data.success ? data.member : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+export async function updateTeamMemberInAppwrite(
+  id: string,
+  updates: {
+    farmId?: string;
+    name?: string;
+    phone?: string;
+    email?: string;
+    password?: string;
+    designationTitle?: string;
+    status?: string;
+    allowedModules?: string[];
+    notes?: string;
+  }
+): Promise<any | null> {
+  try {
+    const res = await fetch("/api/appwrite/team", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "member", ...updates }),
     });
     const data = await res.json();
     return data.success ? data.member : null;
@@ -705,6 +769,28 @@ export async function createDesignationInAppwrite(des: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "designation", ...des }),
+    });
+    const data = await res.json();
+    return data.success ? data.designation : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+export async function updateDesignationInAppwrite(
+  id: string,
+  updates: {
+    title: string;
+    description?: string;
+    allowedModules?: string[];
+    color?: string;
+  }
+): Promise<any | null> {
+  try {
+    const res = await fetch("/api/appwrite/team", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "designation", ...updates }),
     });
     const data = await res.json();
     return data.success ? data.designation : null;

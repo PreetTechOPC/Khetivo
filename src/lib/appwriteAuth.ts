@@ -81,7 +81,7 @@ export async function handleAppwriteOAuthCallback(): Promise<{
     }
     if (!phone) {
       const savedPhone = localStorage.getItem("khetivo_user_phone");
-      phone = savedPhone ? sanitizePhone(savedPhone) : "9814054321";
+      phone = savedPhone ? sanitizePhone(savedPhone) : "";
     }
 
     // Persist verified farmer user in local auth store
@@ -90,6 +90,7 @@ export async function handleAppwriteOAuthCallback(): Promise<{
       email,
       phone,
       provider: "google",
+      userId: appwriteUser.$id,
     });
 
     // Save Appwrite session metadata

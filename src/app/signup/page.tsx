@@ -91,8 +91,9 @@ export default function SignUpPage() {
 
     const clean = sanitizePhone(phoneNumber);
     const result = await verifyRealOtpApi(clean, entered, {
-      name: fullName || "Jaswinder Singh",
-      email: email || (step === "google_phone" ? googleEmail : `${clean}@khetivo.farm`),
+      name: fullName.trim() || "Khetivo Farmer",
+      email: email.trim() || `${clean}@khetivo.farm`,
+      password,
     });
 
     setLoading(false);
@@ -649,16 +650,12 @@ export default function SignUpPage() {
                         {mode === "signup" ? "Create new password" : "Password"}
                       </label>
                       {mode === "signin" && (
-                        <a
-                          href="#forgot"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            alert("A password reset link will be sent to your email or mobile.");
-                          }}
-                          className="text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-primary)] transition-colors"
+                        <Link
+                          href="/reset-password"
+                          className="text-[11px] text-[var(--color-primary)] hover:underline transition-colors"
                         >
                           Forgot password?
-                        </a>
+                        </Link>
                       )}
                     </div>
                     <div className="relative">

@@ -3,7 +3,7 @@ import { APPWRITE_CONFIG } from "@/lib/appwriteConfig";
 import { getServerDatabases } from "@/lib/appwriteServer";
 import { ID, Query } from "node-appwrite";
 
-// GET: Retrieve user profile by userId, phone, or email
+// GET: Retrieve user profile by userId, email, or phone (with safe fallback)
 export async function GET(req: NextRequest) {
   try {
     const databases = getServerDatabases();
@@ -12,29 +12,34 @@ export async function GET(req: NextRequest) {
     const phone = searchParams.get("phone");
     const email = searchParams.get("email");
 
-    const queries: string[] = [Query.limit(1)];
-    if (userId) {
-      queries.push(Query.equal("userId", userId));
-    } else if (phone) {
-      const cleanPhone = phone.replace(/^\+91/, "").replace(/\D/g, "");
-      queries.push(Query.equal("phone", cleanPhone));
-    } else if (email) {
-      queries.push(Query.equal("email", email.toLowerCase().trim()));
-    } else {
+    if (!userId && !phone && !email) {
       return NextResponse.json({ success: false, message: "Missing search identifier" }, { status: 400 });
     }
 
-    const res = await databases.listDocuments(
-      APPWRITE_CONFIG.DATABASE_ID,
-      APPWRITE_CONFIG.COLLECTIONS.USER_PROFILES,
-      queries
-    );
+    const tryLookup = async (field: string, value: string) => {
+      const res = await databases.listDocuments(
+        APPWRITE_CONFIG.DATABASE_ID,
+        APPWRITE_CONFIG.COLLECTIONS.USER_PROFILES,
+        [Query.equal(field, value), Query.limit(1)]
+      );
+      return res.documents[0] || null;
+    };
 
-    if (res.documents.length === 0) {
-      return NextResponse.json({ success: true, profile: null });
+    let profile = null;
+    if (userId && userId.trim()) {
+      profile = await tryLookup("userId", userId.trim());
+    }
+    if (!profile && email && email.trim()) {
+      profile = await tryLookup("email", email.toLowerCase().trim());
+    }
+    if (!profile && phone && phone.trim()) {
+      const cleanPhone = phone.replace(/^\+91/, "").replace(/\D/g, "");
+      if (cleanPhone.length >= 6) {
+        profile = await tryLookup("phone", cleanPhone);
+      }
     }
 
-    return NextResponse.json({ success: true, profile: res.documents[0] });
+    return NextResponse.json({ success: true, profile });
   } catch (error: any) {
     console.error("[Profile GET Error]:", error);
     return NextResponse.json({ success: false, message: error?.message || "Failed to fetch profile" }, { status: 500 });
@@ -98,7 +103,7 @@ export async function POST(req: NextRequest) {
 
     const profileData: Record<string, any> = {
       name: name.trim(),
-      phone: cleanPhone || "9876543210",
+      phone: cleanPhone || "",
       email: email ? email.toLowerCase().trim() : undefined,
       district: district.trim() || "Ludhiana",
       state: state.trim() || "Punjab",

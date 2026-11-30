@@ -51,6 +51,19 @@ export async function POST(req: NextRequest) {
         if (found.total > 0) {
           existingProfileDoc = found.documents[0];
         }
+      } else if (cleanInput.startsWith("khet-")) {
+        const suffix = cleanInput.replace("khet-", "").replace(/\D/g, "");
+        if (suffix.length >= 4) {
+          const allProfiles = await databases.listDocuments(
+            APPWRITE_CONFIG.DATABASE_ID,
+            APPWRITE_CONFIG.COLLECTIONS.USER_PROFILES,
+            [Query.limit(100)]
+          );
+          existingProfileDoc =
+            allProfiles.documents.find((p: any) =>
+              String(p.phone || p.$id).toLowerCase().endsWith(suffix)
+            ) || null;
+        }
       }
     } catch (err) {
       console.warn("Could not query user_profiles by identifier:", err);
@@ -65,8 +78,8 @@ export async function POST(req: NextRequest) {
         user: {
           id: existingProfileDoc.userId || existingProfileDoc.$id,
           name: existingProfileDoc.name,
-          phone: existingProfileDoc.phone,
-          email: existingProfileDoc.email,
+          phone: existingProfileDoc.phone || "",
+          email: existingProfileDoc.email || "",
           farmerId,
           district: existingProfileDoc.district,
           state: existingProfileDoc.state,
@@ -75,24 +88,40 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3. User does not exist yet in Appwrite: Create user in Appwrite Auth and user_profiles collection!
-    const effectivePhone = cleanPhone || "9814054321";
-    const effectiveEmail = isEmail ? cleanInput : `${effectivePhone}@khetivo.farm`;
-    const defaultName = isEmail ? cleanInput.split("@")[0] : "Jaswinder Singh";
-    const userId = ID.unique();
+    // 3. User does not exist yet in user_profiles: check Appwrite Auth Users first
+    const effectivePhone = cleanPhone || "";
+    const effectiveEmail = isEmail ? cleanInput : (effectivePhone ? `${effectivePhone}@khetivo.farm` : "");
+    let defaultName = isEmail ? cleanInput.split("@")[0] : "Khetivo Farmer";
+    let userId = ID.unique();
 
-    // Create in Appwrite Auth (Users service)
-    try {
-      await users.create(
-        userId,
-        effectiveEmail,
-        `+91${effectivePhone}`,
-        password,
-        defaultName
-      );
-    } catch (authErr: any) {
-      // If user already exists in auth or phone format differs, continue gracefully
-      console.log("Appwrite Users notice:", authErr.message);
+    let authUserExists = false;
+    if (effectiveEmail) {
+      try {
+        const existingAuth = await users.list([Query.equal("email", effectiveEmail)]);
+        if (existingAuth.total > 0) {
+          const u = existingAuth.users[0];
+          userId = u.$id;
+          if (u.name && u.name.trim()) defaultName = u.name.trim();
+          authUserExists = true;
+        }
+      } catch (err) {
+        console.warn("Appwrite Auth lookup notice:", err);
+      }
+    }
+
+    // Create in Appwrite Auth (Users service) if not already there
+    if (!authUserExists && effectiveEmail) {
+      try {
+        await users.create(
+          userId,
+          effectiveEmail,
+          effectivePhone ? `+91${effectivePhone}` : undefined,
+          password,
+          defaultName
+        );
+      } catch (authErr: any) {
+        console.log("Appwrite Users notice:", authErr.message);
+      }
     }
 
     // Create in Appwrite user_profiles collection

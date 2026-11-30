@@ -49,6 +49,7 @@ import {
   AlertTriangle,
   Clock,
   Eye,
+  EyeOff,
   Phone,
   MessageSquare,
   Filter,
@@ -108,12 +109,15 @@ import {
   syncSupportFromAppwrite,
   createSupportTicketInAppwrite,
   bookFieldVisitInAppwrite,
+  updateFieldVisitInAppwrite,
   syncFinancialsFromAppwrite,
   createFinancialTransactionInAppwrite,
   deleteFinancialTransactionInAppwrite,
   syncTeamFromAppwrite,
   createTeamMemberInAppwrite,
+  updateTeamMemberInAppwrite,
   createDesignationInAppwrite,
+  updateDesignationInAppwrite,
   deleteTeamMemberInAppwrite,
   deleteDesignationInAppwrite,
   syncInvoicesFromAppwrite,
@@ -1530,7 +1534,7 @@ export default function DashboardPage() {
       const uPhone = localStorage.getItem("khetivo_user_phone");
       const uEmail = localStorage.getItem("khetivo_user_email");
       if (uName) setSettingsFarmerName(uName);
-      if (uPhone) {
+      if (uPhone && uPhone.replace(/\D/g, "").length >= 6) {
         const clean = uPhone.startsWith("+") ? uPhone : `+91 ${uPhone}`;
         setUserPhone(clean);
         setSettingsPhone(clean);
@@ -1642,7 +1646,7 @@ export default function DashboardPage() {
           syncCropTemplatesFromAppwrite(),
           syncSubscriptionFromAppwrite(),
           syncUserProfileFromAppwrite(
-            localStorage.getItem("khetivo_user_id") || undefined,
+            localStorage.getItem("khetivo_appwrite_user_id") || localStorage.getItem("khetivo_user_id") || undefined,
             localStorage.getItem("khetivo_user_phone") || undefined,
             localStorage.getItem("khetivo_user_email") || undefined
           ),
@@ -1657,7 +1661,7 @@ export default function DashboardPage() {
               localStorage.setItem("khetivo_farmer_name", cloudProfile.name);
               localStorage.setItem("khetivo_user_name", cloudProfile.name);
             }
-            if (cloudProfile.phone) {
+            if (cloudProfile.phone && cloudProfile.phone.replace(/\D/g, "").length >= 6) {
               const formattedPhone = cloudProfile.phone.startsWith("+")
                 ? cloudProfile.phone
                 : `+91 ${cloudProfile.phone}`;
@@ -1665,7 +1669,7 @@ export default function DashboardPage() {
               setSettingsPhone(formattedPhone);
               localStorage.setItem("khetivo_user_phone", cloudProfile.phone);
             }
-            if (cloudProfile.email) {
+            if (cloudProfile.email && cloudProfile.email.trim()) {
               setSettingsEmail(cloudProfile.email);
               localStorage.setItem("khetivo_user_email", cloudProfile.email);
             }
@@ -1761,6 +1765,20 @@ export default function DashboardPage() {
             try {
               localStorage.setItem("khetivo_cached_farms", JSON.stringify(mappedFarms));
             } catch {}
+
+            // Validate and adjust selectedFarmId if needed
+            setSelectedFarmIdState((prevId) => {
+              if (prevId === "all") return prevId;
+              const farmExists = mappedFarms.some((f) => f.id === prevId);
+              if (!farmExists) {
+                const fallbackId = mappedFarms[0]?.id || "all";
+                try {
+                  localStorage.setItem("khetivo_selected_farm_id", fallbackId);
+                } catch {}
+                return fallbackId;
+              }
+              return prevId;
+            });
           }
 
           // 3. Process Live Tasks
@@ -2126,6 +2144,7 @@ export default function DashboardPage() {
   const [fieldVisitFarmerName, setFieldVisitFarmerName] = useState("");
   const [fieldVisitPhone, setFieldVisitPhone] = useState("");
   const [fieldVisitLeadCaptured, setFieldVisitLeadCaptured] = useState(false);
+  const [fieldVisitAppwriteId, setFieldVisitAppwriteId] = useState<string | null>(null);
   const [fieldVisitSuccess, setFieldVisitSuccess] = useState<{
     visitId: string;
     farmName: string;
@@ -2144,6 +2163,7 @@ export default function DashboardPage() {
     setFieldVisitFarmerName(settingsFarmerName || "");
     setFieldVisitPhone(userPhone || settingsPhone || "");
     setFieldVisitLeadCaptured(false);
+    setFieldVisitAppwriteId(null);
     setFieldVisitSuccess(null);
     setIsFieldVisitModalOpen(true);
   };
@@ -2204,6 +2224,41 @@ export default function DashboardPage() {
       // safe fallback
     }
 
+    // Immediately sync the captured lead to Appwrite Cloud so Admin sees it in real time
+    const localLeadId = `FV-LEAD-${Math.floor(1000 + Math.random() * 9000)}`;
+    bookFieldVisitInAppwrite({
+      farmerName: fieldVisitFarmerName.trim(),
+      phone: fieldVisitPhone.trim(),
+      farmName: farms.find((f) => f.id === fieldVisitFarmId)?.name || "Main Holding (Ludhiana)",
+      crop: fieldVisitCrop,
+      reason: fieldVisitReason,
+      scheduledDate: fieldVisitDate,
+      timeSlot: fieldVisitSlot,
+      tier: fieldVisitTier === "priority" ? "Priority Express (₹799)" : "Standard (₹499)",
+      fee: fieldVisitTier === "priority" ? 799 : 499,
+      plotLandmark: fieldVisitPlot || "",
+      workflowStage: "Lead Captured",
+      paymentStatus: "Pending Payment",
+      assignedSpecialist: "Unassigned (Pending Confirmation)",
+      notes: fieldVisitNotes || `Field visit lead captured from farmer dashboard. Contact: ${fieldVisitPhone.trim()}`,
+    })
+      .then((doc) => {
+        if (doc?.$id) {
+          setFieldVisitAppwriteId(doc.$id);
+          try {
+            const current = JSON.parse(localStorage.getItem("khetivo_admin_visits") || "[]");
+            const updated = current.map((v: any) =>
+              v.phone === fieldVisitPhone.trim() && v.id?.startsWith("FV-LEAD-")
+                ? { ...v, id: doc.$id }
+                : v
+            );
+            localStorage.setItem("khetivo_admin_visits", JSON.stringify(updated));
+          } catch {}
+        }
+      })
+      .catch((err) => console.warn("[FieldVisit Lead Sync notice]:", err));
+    void localLeadId;
+
     setFieldVisitLeadCaptured(true);
     setFieldVisitStep(2);
   };
@@ -2254,18 +2309,39 @@ export default function DashboardPage() {
       // safe fallback
     }
 
-    // Book field visit in Appwrite Cloud
-    bookFieldVisitInAppwrite({
-      farmerName: fieldVisitFarmerName.trim(),
-      phone: fieldVisitPhone.trim(),
-      farmName: assignedFarm,
-      crop: fieldVisitCrop,
-      reason: fieldVisitReason,
-      scheduledDate: fieldVisitDate,
-      timeSlot: fieldVisitSlot,
-      tier: fieldVisitTier === "priority" ? "Priority Express (₹799)" : "Standard (₹499)",
-      fee,
-    });
+    // Book or update field visit in Appwrite Cloud
+    const finalStage = fieldVisitPaymentMode === "online" ? "Payment Verified" : "Lead Captured";
+    const finalPaymentStatus = fieldVisitPaymentMode === "online" ? "Paid Online" : "Pay on Arrival";
+    const finalTier = fieldVisitTier === "priority" ? "Priority Express (₹799)" : "Standard (₹499)";
+    const finalNotes = fieldVisitNotes || `Confirmed booking from dashboard. Contact: ${fieldVisitPhone.trim()}`;
+
+    if (fieldVisitAppwriteId) {
+      updateFieldVisitInAppwrite(fieldVisitAppwriteId, {
+        workflowStage: finalStage,
+        paymentStatus: finalPaymentStatus,
+        assignedSpecialist: specialist,
+        tier: finalTier,
+        fee,
+        notes: finalNotes,
+      }).catch((err) => console.warn("[FieldVisit Update Sync notice]:", err));
+    } else {
+      bookFieldVisitInAppwrite({
+        farmerName: fieldVisitFarmerName.trim(),
+        phone: fieldVisitPhone.trim(),
+        farmName: assignedFarm,
+        crop: fieldVisitCrop,
+        reason: fieldVisitReason,
+        scheduledDate: fieldVisitDate,
+        timeSlot: fieldVisitSlot,
+        tier: finalTier,
+        fee,
+        plotLandmark: fieldVisitPlot || "",
+        workflowStage: finalStage,
+        paymentStatus: finalPaymentStatus,
+        assignedSpecialist: specialist,
+        notes: finalNotes,
+      }).catch((err) => console.warn("[FieldVisit Create Sync notice]:", err));
+    }
 
     setFieldVisitSuccess({
       visitId: randomVisitId,
@@ -2792,7 +2868,10 @@ export default function DashboardPage() {
     setTaskFormCategory(TASK_CATEGORIES[0]);
     setTaskFormPriority("Medium");
     setTaskFormStatus("To Do");
-    setTaskFormFarmId(selectedFarmId === "all" ? "farm-1" : selectedFarmId);
+    const activeFarmId = selectedFarmId !== "all" && farms.some((f) => f.id === selectedFarmId)
+      ? selectedFarmId
+      : (farms[0]?.id || "all");
+    setTaskFormFarmId(activeFarmId);
     setTaskFormZone("Zone A (12 Acres)");
     setTaskFormCrop("PBW 826 Wheat");
     setTaskFormDueDate(defaultDate || currentDateStr);
@@ -2807,7 +2886,7 @@ export default function DashboardPage() {
       alert("Please enter a task title.");
       return;
     }
-    const targetFarm = farms.find((f) => f.id === taskFormFarmId) || farms[0];
+    const targetFarm = farms.find((f) => f.id === taskFormFarmId) || farms[0] || { id: taskFormFarmId || "all", name: "Farm" };
     const newTask: FarmTask = {
       id: `task-${Date.now()}`,
       farmId: targetFarm.id,
@@ -2823,7 +2902,13 @@ export default function DashboardPage() {
       instructions: taskFormInstructions.trim() || undefined,
       completedDate: taskFormStatus === "Completed" ? currentDateStr : undefined,
     };
-    setTaskList((prev) => [newTask, ...prev]);
+    setTaskList((prev) => {
+      const updated = [newTask, ...prev];
+      try {
+        localStorage.setItem("khetivo_cached_tasks", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
     setCreateTaskModalOpen(false);
 
     // Save to Appwrite Cloud
@@ -2841,7 +2926,13 @@ export default function DashboardPage() {
     }).then((created) => {
       if (created && (created.$id || (created as any).id)) {
         const realId = created.$id || (created as any).id;
-        setTaskList((prev) => prev.map((t) => (t.id === newTask.id ? { ...t, id: realId } : t)));
+        setTaskList((prev) => {
+          const updated = prev.map((t) => (t.id === newTask.id ? { ...t, id: realId } : t));
+          try {
+            localStorage.setItem("khetivo_cached_tasks", JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
       }
     });
   };
@@ -2852,10 +2943,10 @@ export default function DashboardPage() {
       const nextStatus = target.status === "Completed" ? "Pending" : "Completed";
       updateTaskStatusInAppwrite(taskId, nextStatus);
     }
-    setTaskList((prev) =>
-      prev.map((t) => {
+    setTaskList((prev) => {
+      const updated = prev.map((t) => {
         if (t.id === taskId) {
-          const nextStatus = t.status === "Completed" ? "To Do" : "Completed";
+          const nextStatus: "To Do" | "In Progress" | "Completed" = t.status === "Completed" ? "To Do" : "Completed";
           return {
             ...t,
             status: nextStatus,
@@ -2863,14 +2954,18 @@ export default function DashboardPage() {
           };
         }
         return t;
-      })
-    );
+      });
+      try {
+        localStorage.setItem("khetivo_cached_tasks", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
   };
 
   const handleSetTaskStatus = (taskId: string, newStatus: "To Do" | "In Progress" | "Completed") => {
     updateTaskStatusInAppwrite(taskId, newStatus);
-    setTaskList((prev) =>
-      prev.map((t) =>
+    setTaskList((prev) => {
+      const updated = prev.map((t) =>
         t.id === taskId
           ? {
               ...t,
@@ -2878,8 +2973,12 @@ export default function DashboardPage() {
               completedDate: newStatus === "Completed" ? currentDateStr : undefined,
             }
           : t
-      )
-    );
+      );
+      try {
+        localStorage.setItem("khetivo_cached_tasks", JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
   };
 
   const handleDeleteTask = (taskId: string) => {
@@ -2892,7 +2991,13 @@ export default function DashboardPage() {
       confirmText: "Yes, Delete Task",
       onConfirm: async () => {
         await deleteTaskFromAppwrite(taskId);
-        setTaskList((prev) => prev.filter((t) => t.id !== taskId));
+        setTaskList((prev) => {
+          const updated = prev.filter((t) => t.id !== taskId);
+          try {
+            localStorage.setItem("khetivo_cached_tasks", JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
       },
     });
   };
@@ -3516,6 +3621,8 @@ export default function DashboardPage() {
   const [memberFormName, setMemberFormName] = useState("");
   const [memberFormPhone, setMemberFormPhone] = useState("");
   const [memberFormEmail, setMemberFormEmail] = useState("");
+  const [memberFormPassword, setMemberFormPassword] = useState("");
+  const [showMemberPassword, setShowMemberPassword] = useState(false);
   const [memberFormDesignationId, setMemberFormDesignationId] = useState("des-2");
   const [memberFormFarmId, setMemberFormFarmId] = useState("all");
   const [memberFormStatus, setMemberFormStatus] = useState<"Active" | "Pending Invite">("Active");
@@ -3585,36 +3692,49 @@ export default function DashboardPage() {
       return;
     }
 
+    const cleanTitle = desFormTitle.trim();
+    const cleanDesc = desFormDescription.trim() || "Configured farm role.";
+
     if (editingDesignationId) {
-      setDesignations((prev) =>
-        prev.map((d) =>
+      setDesignations((prev) => {
+        const next = prev.map((d) =>
           d.id === editingDesignationId
             ? {
                 ...d,
-                title: desFormTitle.trim(),
-                description: desFormDescription.trim() || "Configured farm role.",
+                title: cleanTitle,
+                description: cleanDesc,
                 allowedModules: desFormModules,
               }
             : d
-        )
-      );
+        );
+        try {
+          localStorage.setItem("khetivo_cached_designations", JSON.stringify(next));
+        } catch {}
+        return next;
+      });
       // Sync all team members assigned to this designation
       setTeamMembers((prev) =>
         prev.map((m) =>
           m.designationId === editingDesignationId
             ? {
                 ...m,
-                designationTitle: desFormTitle.trim(),
+                designationTitle: cleanTitle,
                 allowedModules: desFormModules,
               }
             : m
         )
       );
+      updateDesignationInAppwrite(editingDesignationId, {
+        title: cleanTitle,
+        description: cleanDesc,
+        allowedModules: desFormModules,
+      });
     } else {
+      const tempId = `des-${Date.now()}`;
       const newDes: FarmDesignation = {
-        id: `des-${Date.now()}`,
-        title: desFormTitle.trim(),
-        description: desFormDescription.trim() || "Configured farm role.",
+        id: tempId,
+        title: cleanTitle,
+        description: cleanDesc,
         allowedModules: desFormModules,
         color: "#166534",
         isSystemDefault: false,
@@ -3626,12 +3746,27 @@ export default function DashboardPage() {
         } catch {}
         return next;
       });
+      if (isTeamModalOpen) {
+        setMemberFormDesignationId(tempId);
+      }
       createDesignationInAppwrite({
         title: newDes.title,
         description: newDes.description,
         allowedModules: newDes.allowedModules,
         color: newDes.color,
         isSystemDefault: false,
+      }).then((created) => {
+        if (created && created.$id) {
+          const realId = created.$id;
+          setDesignations((prev) => {
+            const next = prev.map((d) => (d.id === tempId ? { ...d, id: realId } : d));
+            try {
+              localStorage.setItem("khetivo_cached_designations", JSON.stringify(next));
+            } catch {}
+            return next;
+          });
+          setMemberFormDesignationId((prevId) => (prevId === tempId ? realId : prevId));
+        }
       });
     }
 
@@ -3736,6 +3871,8 @@ export default function DashboardPage() {
     setMemberFormName("");
     setMemberFormPhone("+91 ");
     setMemberFormEmail("");
+    setMemberFormPassword("");
+    setShowMemberPassword(false);
     const defaultDes = designations[0]?.id || "des-2";
     setMemberFormDesignationId(defaultDes);
     setMemberFormFarmId("all");
@@ -3750,6 +3887,8 @@ export default function DashboardPage() {
     setMemberFormName(m.name);
     setMemberFormPhone(m.phone);
     setMemberFormEmail(m.email || "");
+    setMemberFormPassword("");
+    setShowMemberPassword(false);
     setMemberFormDesignationId(m.designationId);
     setMemberFormFarmId(m.farmId);
     setMemberFormStatus(m.status);
@@ -3770,6 +3909,14 @@ export default function DashboardPage() {
     }
     if (!memberFormEmail.trim() || !memberFormEmail.includes("@")) {
       setMemberFormError("Please enter a valid email address.");
+      return;
+    }
+    if (!editingMemberId && (!memberFormPassword.trim() || memberFormPassword.trim().length < 6)) {
+      setMemberFormError("Please set a login password (at least 6 characters) for this team member.");
+      return;
+    }
+    if (editingMemberId && memberFormPassword.trim() && memberFormPassword.trim().length < 6) {
+      setMemberFormError("Login password must be at least 6 characters long.");
       return;
     }
 
@@ -3800,6 +3947,17 @@ export default function DashboardPage() {
             : m
         )
       );
+      updateTeamMemberInAppwrite(editingMemberId, {
+        farmId: memberFormFarmId,
+        name: memberFormName.trim(),
+        phone: memberFormPhone.trim(),
+        email: memberFormEmail.trim(),
+        ...(memberFormPassword.trim() ? { password: memberFormPassword.trim() } : {}),
+        designationTitle: designationTitleStr,
+        status: memberFormStatus,
+        allowedModules: finalModules,
+        notes: memberFormNotes.trim() || "",
+      });
     } else {
       const newMember: TeamMember = {
         id: `tm-${Date.now()}`,
@@ -3818,14 +3976,20 @@ export default function DashboardPage() {
       };
       setTeamMembers((prev) => [newMember, ...prev]);
 
-      // Save to Appwrite Cloud
+      // Save to Appwrite Cloud (including Auth login account if password provided)
       createTeamMemberInAppwrite({
         farmId: memberFormFarmId,
+        farmName: farmNameStr,
+        invitedByName: settingsFarmerName || "Farm Owner",
         name: newMember.name,
         phone: newMember.phone,
         email: newMember.email,
+        password: memberFormPassword.trim(),
         designationTitle: newMember.designationTitle,
         roleCategory: "worker",
+        status: newMember.status,
+        allowedModules: finalModules,
+        notes: newMember.notes,
       }).then((created) => {
         if (created && created.$id) {
           setTeamMembers((prev) => prev.map((m) => (m.id === newMember.id ? { ...m, id: created.$id } : m)));
@@ -4380,7 +4544,8 @@ export default function DashboardPage() {
     if (isAllFarms) {
       return taskFarmFilter === "all" ? true : t.farmId === taskFarmFilter;
     }
-    return t.farmId === selectedFarmId;
+    // Match farmId or if farm names match
+    return t.farmId === selectedFarmId || (currentFarm && t.farmName === currentFarm.name);
   });
 
   const visibleTasks = scopedTasks
@@ -11701,7 +11866,7 @@ export default function DashboardPage() {
                             <h4 className="text-xs font-bold text-red-700">Permanently Delete Account</h4>
                           </div>
                           <p className="text-[11px] text-[#55685D] leading-relaxed">
-                            Irreversibly delete your farmer account, registered phone number (+91 {settingsPhone ? settingsPhone.replace(/\D/g, "").slice(-10) : "9814054321"}), OTP verification record, and all associated farm holdings.
+                            Irreversibly delete your farmer account{settingsPhone && settingsPhone.replace(/\D/g, "").length >= 6 ? `, registered phone number (+91 ${settingsPhone.replace(/\D/g, "").slice(-10)})` : ""}, OTP verification record, and all associated farm holdings.
                           </p>
                         </div>
                         <button
@@ -14584,11 +14749,54 @@ export default function DashboardPage() {
                 </div>
               </div>
 
+              {/* Row 2.5: Login Password */}
+              <div>
+                <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                  Login Password {editingMemberId ? "(Optional — leave blank to keep current)" : "*"}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showMemberPassword ? "text" : "password"}
+                    placeholder={
+                      editingMemberId
+                        ? "Leave blank to keep existing password"
+                        : "Set login password (min. 6 characters)"
+                    }
+                    value={memberFormPassword}
+                    onChange={(e) => setMemberFormPassword(e.target.value)}
+                    required={!editingMemberId}
+                    minLength={6}
+                    className="w-full px-3 py-2 pr-9 text-xs text-[#26352D] rounded-xl border border-[#DCE6DE] bg-white outline-none focus:border-[#0C4B32]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowMemberPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#889B90] hover:text-[#26352D] cursor-pointer"
+                    aria-label={showMemberPassword ? "Hide password" : "Show password"}
+                  >
+                    {showMemberPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#55685D] mt-1">
+                  Team member can sign in using their Email or Phone Number and this password.
+                </p>
+              </div>
+
               {/* Row 3: Designation / Job Role Assignment */}
               <div className="space-y-1.5 p-3.5 bg-[#F8FAF8] rounded-2xl border border-[#DCE6DE]">
-                <label className="block text-xs font-semibold text-[#26352D]">
-                  Assigned Designation & Role *
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-[#26352D]">
+                    Assigned Designation & Role *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleOpenAddDesignationModal}
+                    className="text-[11px] font-semibold text-[#0C4B32] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Create New Designation</span>
+                  </button>
+                </div>
                 <select
                   value={memberFormDesignationId}
                   onChange={(e) => setMemberFormDesignationId(e.target.value)}
@@ -14682,7 +14890,7 @@ export default function DashboardPage() {
       {/* ===================== ADD / EDIT DESIGNATION & ROLE MODAL (WITH MODULE CHECKBOXES) ===================== */}
       {isDesignationModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 bg-black/50 backdrop-blur-xs overflow-y-auto"
           onClick={() => setIsDesignationModalOpen(false)}
         >
           <div

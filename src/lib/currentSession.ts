@@ -6,9 +6,12 @@
 export function getCurrentUserId(): string {
   if (typeof window === "undefined") return "usr_default_farmer";
 
-  // 1. Check Appwrite account ID
+  // 1. Check Appwrite account ID or stored user ID (primary source of truth)
   const appwriteUid = localStorage.getItem("khetivo_appwrite_user_id");
   if (appwriteUid && appwriteUid.trim()) return appwriteUid.trim();
+
+  const userId = localStorage.getItem("khetivo_user_id");
+  if (userId && userId.trim()) return userId.trim();
 
   // 2. Check Farmer ID
   const farmerId = localStorage.getItem("khetivo_farmer_id");

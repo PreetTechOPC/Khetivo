@@ -77,14 +77,15 @@ export function saveRegisteredUser(data: {
   phone: string;
   email?: string;
   provider?: "phone" | "email" | "google";
+  userId?: string;
 }): RegisteredUser {
-  const clean = sanitizePhone(data.phone);
+  const clean = sanitizePhone(data.phone || "");
   const farmerId = `KHET-${clean.slice(-5) || Math.floor(10000 + Math.random() * 90000)}`;
   const newUser: RegisteredUser = {
-    id: `usr_${Date.now()}`,
+    id: data.userId || `usr_${Date.now()}`,
     name: data.name || "Khetivo Farmer",
     phone: clean,
-    email: data.email || `${clean}@khetivo.farm`,
+    email: data.email || (clean ? `${clean}@khetivo.farm` : ""),
     farmerId,
     otpVerified: true,
     verifiedAt: new Date().toISOString(),
@@ -92,13 +93,23 @@ export function saveRegisteredUser(data: {
   };
 
   if (typeof window !== "undefined") {
-    const users = getRegisteredUsers().filter((u) => sanitizePhone(u.phone) !== clean);
+    const users = getRegisteredUsers().filter((u) =>
+      clean ? sanitizePhone(u.phone) !== clean : u.email?.toLowerCase() !== newUser.email.toLowerCase()
+    );
     users.push(newUser);
     localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(users));
     localStorage.setItem("khetivo_user_phone", clean);
     localStorage.setItem("khetivo_user_email", newUser.email);
     localStorage.setItem("khetivo_user_name", newUser.name);
+    localStorage.setItem("khetivo_farmer_name", newUser.name);
     localStorage.setItem("khetivo_farmer_id", newUser.farmerId);
+    if (data.userId) {
+      localStorage.setItem("khetivo_appwrite_user_id", data.userId);
+      localStorage.setItem("khetivo_user_id", data.userId);
+    } else {
+      localStorage.removeItem("khetivo_appwrite_user_id");
+      localStorage.removeItem("khetivo_user_id");
+    }
   }
 
   return newUser;
@@ -202,10 +213,11 @@ export async function verifyRealOtpApi(
 
     // Persist verified user in client storage
     const saved = saveRegisteredUser({
-      name: userInfo?.name || data.user?.name || "Jaswinder Singh",
+      name: userInfo?.name || data.user?.name || "Khetivo Farmer",
       phone: clean,
       email: userInfo?.email || data.user?.email || `${clean}@khetivo.farm`,
       provider: "phone",
+      userId: data.user?.id,
     });
 
     return {
@@ -221,18 +233,36 @@ export async function verifyRealOtpApi(
   }
 }
 
+function clearSessionStorageKeys(): void {
+  const keysToRemove = [
+    "khetivo_user_phone",
+    "khetivo_user_email",
+    "khetivo_user_name",
+    "khetivo_farmer_name",
+    "khetivo_farmer_id",
+    "khetivo_appwrite_user_id",
+    "khetivo_user_id",
+    "khetivo_auth_provider",
+    "khetivo_active_otp_session",
+    "khetivo_selected_farm_id",
+    "khetivo_cached_farms",
+    "khetivo_cached_tasks",
+    "khetivo_cached_inventory",
+    "khetivo_cached_equipment",
+    "khetivo_cached_financials",
+    "khetivo_cached_tickets",
+    "khetivo_cached_designations",
+  ];
+  keysToRemove.forEach((k) => localStorage.removeItem(k));
+}
+
 /**
  * Sign out current user (preserves registered records for future sign in)
  */
 export function signOutUser(): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.removeItem("khetivo_user_phone");
-    localStorage.removeItem("khetivo_user_email");
-    localStorage.removeItem("khetivo_user_name");
-    localStorage.removeItem("khetivo_farmer_id");
-    localStorage.removeItem("khetivo_appwrite_user_id");
-    localStorage.removeItem("khetivo_auth_provider");
+    clearSessionStorageKeys();
     try {
       const account = getClientAccount();
       account.deleteSession("current").catch(() => {});
@@ -254,13 +284,7 @@ export async function deleteRegisteredUser(phone: string): Promise<{ success: bo
     try {
       const users = getRegisteredUsers().filter((u) => sanitizePhone(u.phone) !== clean);
       localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(users));
-      localStorage.removeItem("khetivo_user_phone");
-      localStorage.removeItem("khetivo_user_email");
-      localStorage.removeItem("khetivo_user_name");
-      localStorage.removeItem("khetivo_farmer_id");
-      localStorage.removeItem("khetivo_active_otp_session");
-      localStorage.removeItem("khetivo_appwrite_user_id");
-      localStorage.removeItem("khetivo_auth_provider");
+      clearSessionStorageKeys();
       try {
         const account = getClientAccount();
         account.deleteSession("current").catch(() => {});

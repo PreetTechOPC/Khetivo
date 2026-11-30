@@ -55,14 +55,14 @@ export async function POST(req: NextRequest) {
     // Action: Book field visit
     if (action === "field_visit") {
       const {
-        userId = "usr_default_farmer",
+        userId,
         farmerName = "Jaswinder Singh",
         phone = "9814054321",
         farmName = "Main Farm",
         plotLandmark = "",
         crop = "Wheat",
         reason = "Crop Health & Soil Inspection",
-        scheduledDate = new Date().toISOString(),
+        scheduledDate,
         timeSlot = "10:00 AM - 12:00 PM",
         tier = "Standard Diagnostic",
         fee = 499,
@@ -72,26 +72,31 @@ export async function POST(req: NextRequest) {
         notes = "",
       } = body;
 
+      const parsedDate = scheduledDate ? new Date(scheduledDate) : new Date();
+      const safeScheduledDate = Number.isNaN(parsedDate.getTime())
+        ? new Date().toISOString()
+        : parsedDate.toISOString();
+
       const visitDoc = await databases.createDocument(
         APPWRITE_CONFIG.DATABASE_ID,
         APPWRITE_CONFIG.COLLECTIONS.FIELD_VISITS,
         ID.unique(),
         {
-          userId,
-          farmerName,
-          phone,
-          farmName,
-          plotLandmark: plotLandmark || "",
-          crop: crop || "Wheat",
-          reason: reason || "Field scouting",
-          scheduledDate: new Date(scheduledDate).toISOString(),
-          timeSlot: timeSlot || "Morning",
-          tier: tier || "Standard Diagnostic",
+          userId: String(userId || "usr_default_farmer").slice(0, 36),
+          farmerName: String(farmerName || "Farmer").slice(0, 120),
+          phone: String(phone || "9814054321").slice(0, 20),
+          farmName: String(farmName || "Main Farm").slice(0, 150),
+          plotLandmark: String(plotLandmark || "").slice(0, 200),
+          crop: String(crop || "Wheat").slice(0, 100),
+          reason: String(reason || "Field scouting").slice(0, 255),
+          scheduledDate: safeScheduledDate.slice(0, 60),
+          timeSlot: String(timeSlot || "Morning").slice(0, 60),
+          tier: String(tier || "Standard Diagnostic").slice(0, 60),
           fee: Number(fee) || 499,
-          paymentStatus: paymentStatus || "Pending",
-          workflowStage: workflowStage || "Requested",
-          assignedSpecialist: assignedSpecialist || "PAU Specialist",
-          notes: notes || "",
+          paymentStatus: String(paymentStatus || "Pending").slice(0, 60),
+          workflowStage: String(workflowStage || "Requested").slice(0, 60),
+          assignedSpecialist: String(assignedSpecialist || "PAU Specialist").slice(0, 120),
+          notes: String(notes || "").slice(0, 1500),
         }
       );
 
@@ -169,10 +174,13 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (type === "field_visit") {
-      const updateData: any = {};
-      if (workflowStage) updateData.workflowStage = workflowStage;
-      if (assignedSpecialist) updateData.assignedSpecialist = assignedSpecialist;
-      if (notes !== undefined) updateData.notes = notes;
+      const updateData: Record<string, any> = {};
+      if (workflowStage) updateData.workflowStage = String(workflowStage).slice(0, 60);
+      if (assignedSpecialist) updateData.assignedSpecialist = String(assignedSpecialist).slice(0, 120);
+      if (body.paymentStatus) updateData.paymentStatus = String(body.paymentStatus).slice(0, 60);
+      if (body.tier) updateData.tier = String(body.tier).slice(0, 60);
+      if (body.fee !== undefined) updateData.fee = Number(body.fee) || 499;
+      if (notes !== undefined) updateData.notes = String(notes).slice(0, 1500);
 
       const updated = await databases.updateDocument(
         APPWRITE_CONFIG.DATABASE_ID,
