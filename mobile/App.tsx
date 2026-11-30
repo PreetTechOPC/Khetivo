@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
+  BackHandler,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -49,6 +50,7 @@ export default function App() {
   const [farms, setFarms] = useState<Farm[]>([]);
   const [activeFarmId, setActiveFarmId] = useState<string>('');
   const [currentScreen, setCurrentScreen] = useState<string>('auth');
+  const [screenHistory, setScreenHistory] = useState<string[]>([]);
   const [currentUser, setCurrentUser] = useState<{
     name: string;
     email: string;
@@ -129,6 +131,46 @@ export default function App() {
       });
   }, []);
 
+  // Navigate to screen while maintaining history stack
+  const navigateTo = useCallback((screen: string) => {
+    setCurrentScreen((prev) => {
+      if (prev === screen) return prev;
+      setScreenHistory((history) => [...history, prev]);
+      return screen;
+    });
+  }, []);
+
+  // Go back to previous screen in history stack, defaulting to 'home' if stack is empty
+  const handleGoBack = useCallback(() => {
+    setScreenHistory((history) => {
+      if (history.length > 0) {
+        const previousScreen = history[history.length - 1];
+        setCurrentScreen(previousScreen);
+        return history.slice(0, -1);
+      } else {
+        setCurrentScreen('home');
+        return [];
+      }
+    });
+  }, []);
+
+  // Handle hardware Android back button
+  useEffect(() => {
+    const backAction = () => {
+      if (['auth', 'signin', 'signup', 'login'].includes(currentScreen)) {
+        return false;
+      }
+      if (currentScreen !== 'home') {
+        handleGoBack();
+        return true;
+      }
+      return false;
+    };
+
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+    return () => backHandler.remove();
+  }, [currentScreen, handleGoBack]);
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -136,6 +178,7 @@ export default function App() {
       console.warn('Logout notice:', e);
     }
     setCurrentUser(null);
+    setScreenHistory([]);
     setCurrentScreen('auth');
   };
 
@@ -160,7 +203,7 @@ export default function App() {
       case 'crops':
         return (
           <CropGuideScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
             farms={farms}
             farmId={activeFarmId}
             userId={currentUser?.id}
@@ -169,7 +212,7 @@ export default function App() {
       case 'tasks':
         return (
           <TasksScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
             farmId={activeFarmId}
             userId={currentUser?.id}
           />
@@ -177,7 +220,7 @@ export default function App() {
       case 'inventory':
         return (
           <InventoryScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
             farmId={activeFarmId}
             userId={currentUser?.id}
           />
@@ -187,7 +230,7 @@ export default function App() {
       case 'expenses':
         return (
           <LedgerScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
             transactions={transactions}
             userId={currentUser?.id}
             onAddTransaction={async (newTx) => {
@@ -216,7 +259,7 @@ export default function App() {
       case 'equipment':
         return (
           <EquipmentScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
             farmId={activeFarmId}
             userId={currentUser?.id}
           />
@@ -231,12 +274,12 @@ export default function App() {
             onSelectFarm={(id) => {
               setActiveFarmId(id);
               setOpenAddFarmDirectly(false);
-              setCurrentScreen('home');
+              navigateTo('home');
             }}
             onAddFarm={handleAddFarm}
             onBack={() => {
               setOpenAddFarmDirectly(false);
-              setCurrentScreen('home');
+              handleGoBack();
             }}
             openAddModalOnMount={openAddFarmDirectly}
           />
@@ -244,7 +287,7 @@ export default function App() {
       case 'team':
         return (
           <TeamScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
             farmId={activeFarmId}
             userId={currentUser?.id}
           />
@@ -252,14 +295,14 @@ export default function App() {
       case 'support':
         return (
           <SupportScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
             userId={currentUser?.id}
           />
         );
       case 'advisories':
-        return <AdvisoriesScreen onBack={() => setCurrentScreen('home')} />;
+        return <AdvisoriesScreen onBack={handleGoBack} />;
       case 'weather':
-        return <WeatherScreen farm={currentFarm} onBack={() => setCurrentScreen('home')} />;
+        return <WeatherScreen farm={currentFarm} onBack={handleGoBack} />;
       case 'reports':
         return (
           <ReportsScreen
@@ -269,24 +312,24 @@ export default function App() {
             transactions={transactions}
             crops={crops}
             equipment={equipment}
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
           />
         );
       case 'subscription':
         return (
           <SubscriptionScreen
-            onBack={() => setCurrentScreen('home')}
-            onContinueToHome={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
+            onContinueToHome={() => navigateTo('home')}
           />
         );
       case 'settings':
         return (
           <SettingsScreen
-            onBack={() => setCurrentScreen('home')}
+            onBack={handleGoBack}
             currentUser={currentUser || { name: 'Farmer', email: '', id: '' }}
             onLogout={handleLogout}
-            onNavigateToAuth={() => setCurrentScreen('auth')}
-            onNavigateToSubscription={() => setCurrentScreen('subscription')}
+            onNavigateToAuth={() => navigateTo('auth')}
+            onNavigateToSubscription={() => navigateTo('subscription')}
           />
         );
       case 'auth':
@@ -311,7 +354,7 @@ export default function App() {
       case 'more':
         return (
           <MoreScreen
-            onNavigate={(screen) => setCurrentScreen(screen)}
+            onNavigate={(screen) => navigateTo(screen)}
             onOpenTutorial={() => setTutorialVisible(true)}
             onLogout={handleLogout}
           />
@@ -324,6 +367,7 @@ export default function App() {
               initialMode="signin"
               onLoginSuccess={(user) => {
                 setCurrentUser(user);
+                setScreenHistory([]);
                 setCurrentScreen('home');
                 loadDatabaseData(user.id);
               }}
@@ -336,7 +380,7 @@ export default function App() {
             farms={farms}
             farmerName={currentUser?.name || 'Farmer'}
             onSelectFarm={() => setFarmModalVisible(true)}
-            onNavigate={(screen) => setCurrentScreen(screen)}
+            onNavigate={(screen) => navigateTo(screen)}
             onOpenTutorial={() => setTutorialVisible(true)}
             transactions={transactions}
             inventory={inventory}
@@ -365,7 +409,7 @@ export default function App() {
           {/* 1. Home */}
           <TouchableOpacity
             style={styles.navTab}
-            onPress={() => setCurrentScreen('home')}
+            onPress={() => navigateTo('home')}
             activeOpacity={0.7}
           >
             <View style={[styles.iconHolder, currentScreen === 'home' && styles.iconHolderActive]}>
@@ -383,7 +427,7 @@ export default function App() {
           {/* 2. Farms */}
           <TouchableOpacity
             style={styles.navTab}
-            onPress={() => setCurrentScreen('parcels')}
+            onPress={() => navigateTo('parcels')}
             activeOpacity={0.7}
           >
             <View
@@ -419,7 +463,7 @@ export default function App() {
           {/* 3. Tasks */}
           <TouchableOpacity
             style={styles.navTab}
-            onPress={() => setCurrentScreen('tasks')}
+            onPress={() => navigateTo('tasks')}
             activeOpacity={0.7}
           >
             <View style={[styles.iconHolder, currentScreen === 'tasks' && styles.iconHolderActive]}>
@@ -437,7 +481,7 @@ export default function App() {
           {/* 4. Reports */}
           <TouchableOpacity
             style={styles.navTab}
-            onPress={() => setCurrentScreen('reports')}
+            onPress={() => navigateTo('reports')}
             activeOpacity={0.7}
           >
             <View style={[styles.iconHolder, currentScreen === 'reports' && styles.iconHolderActive]}>
@@ -455,7 +499,7 @@ export default function App() {
           {/* 5. More */}
           <TouchableOpacity
             style={styles.navTab}
-            onPress={() => setCurrentScreen('more')}
+            onPress={() => navigateTo('more')}
             activeOpacity={0.7}
           >
             <View style={[styles.iconHolder, currentScreen === 'more' && styles.iconHolderActive]}>
