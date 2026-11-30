@@ -77,6 +77,9 @@ export const metadata: Metadata = {
     icon: "/logo-icon.png",
     apple: "/logo-icon.png",
   },
+  verification: {
+    google: "FZXBxzEmDVx6yIYqTywA-27GJmGcUzJZXkdfoEcdTn4",
+  },
 };
 
 export default function RootLayout({

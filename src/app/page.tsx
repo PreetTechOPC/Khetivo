@@ -2326,12 +2326,24 @@ export default function Home() {
           </div>
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-white/70 text-[11px]">
-            <div>
-              © 2026 Khetivo Technologies Pvt. Ltd. All rights reserved.
+            <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+              <span>© 2026 Khetivo Technologies Pvt. Ltd. All rights reserved.</span>
+              <span className="hidden sm:inline text-white/40" aria-hidden="true">•</span>
+              <span>
+                Design &amp; Developed By{" "}
+                <a
+                  href="https://preettech.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-white underline-offset-4 hover:underline"
+                >
+                  Preet Tech
+                </a>
+              </span>
             </div>
             <div className="flex items-center gap-6">
-              <a href="#privacy" className="hover:text-white transition-colors">Privacy Policy</a>
-              <a href="#terms" className="hover:text-white transition-colors">Terms of Service</a>
+              <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
+              <Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
               <a href="#contact" className="hover:text-white transition-colors">Farmer Support Desk</a>
             </div>
           </div>

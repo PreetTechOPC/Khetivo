@@ -2,7 +2,10 @@
   "expo": {
     "name": "Khetivo - Smart Agriculture",
     "slug": "khetivo-mobile",
-    "scheme": ["khetivo", "appwrite-callback-6ae72036002d13f9c902"],
+    "scheme": [
+      "khetivo",
+      "appwrite-callback-6ae72036002d13f9c902"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "newArchEnabled": true,
@@ -32,6 +35,11 @@
       "expo-asset",
       "expo-font",
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bd0164a5-020c-441a-889a-b8ec69d5a991"
+      }
+    }
   }
 }

@@ -28,6 +28,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { MoreScreen } from './src/screens/MoreScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { TutorialModal } from './src/components/TutorialModal';
+import { AnimatedSplashScreen } from './src/components/AnimatedSplashScreen';
 import { AlertProvider } from './src/context/AlertContext';
 import {
   getCurrentUser,
@@ -62,6 +63,8 @@ export default function App() {
   const [crops, setCrops] = useState<any[]>([]);
   const [advisories, setAdvisories] = useState<any[]>([]);
   const [equipment, setEquipment] = useState<any[]>([]);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
 
   // Function to load all live database records from Appwrite
   const loadDatabaseData = async (userId?: string) => {
@@ -120,6 +123,9 @@ export default function App() {
         console.log('Appwrite session status:', err);
         setCurrentScreen('auth');
         loadDatabaseData();
+      })
+      .finally(() => {
+        setAuthChecked(true);
       });
   }, []);
 
@@ -344,7 +350,7 @@ export default function App() {
     <SafeAreaProvider>
       <AlertProvider>
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-          <StatusBar style="dark" />
+          <StatusBar style={showSplash ? 'light' : 'dark'} />
           <View style={styles.container}>
           {/* Main Active Screen */}
           <View style={styles.screenContainer}>{renderScreen()}</View>
@@ -545,6 +551,12 @@ export default function App() {
         />
       </View>
     </SafeAreaView>
+    {showSplash && (
+      <AnimatedSplashScreen
+        isAppReady={authChecked}
+        onFinish={() => setShowSplash(false)}
+      />
+    )}
     </AlertProvider>
   </SafeAreaProvider>
   );

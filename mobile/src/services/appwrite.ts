@@ -75,12 +75,31 @@ export async function loginWithGoogle(): Promise<AppUser | null> {
       return null;
     }
 
-    const responseUrl = new URL(authResult.url);
-    const secret = responseUrl.searchParams.get('secret');
-    const userId = responseUrl.searchParams.get('userId');
+    // Resilient parameter extraction across native URL formats
+    let secret: string | null = null;
+    let userId: string | null = null;
+
+    try {
+      const responseUrl = new URL(authResult.url);
+      secret = responseUrl.searchParams.get('secret');
+      userId = responseUrl.searchParams.get('userId');
+    } catch {
+      // Fallback for custom schemes if URL constructor fails
+      const secretMatch = authResult.url.match(/[?&]secret=([^&#]+)/);
+      const userMatch = authResult.url.match(/[?&]userId=([^&#]+)/);
+      if (secretMatch) secret = decodeURIComponent(secretMatch[1]);
+      if (userMatch) userId = decodeURIComponent(userMatch[1]);
+    }
 
     if (!secret || !userId) {
       throw new Error('Authentication callback missing userId or secret parameter.');
+    }
+
+    // Delete any stale existing session first to avoid session conflicts
+    try {
+      await account.deleteSession('current');
+    } catch {
+      // Ignore if no active session
     }
 
     await account.createSession(userId, secret);
