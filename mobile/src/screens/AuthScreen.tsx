@@ -21,6 +21,9 @@ import {
   loginWithEmail,
   registerWithEmail,
   sendPasswordRecovery,
+  sendPasswordRecoveryCode,
+  verifyPasswordRecoveryCode,
+  updatePasswordWithCode,
 } from '../services/appwrite';
 
 interface AuthScreenProps {
@@ -52,11 +55,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // Forgot password modal state
+  // Forgot password multi-step modal state
   const [forgotModalVisible, setForgotModalVisible] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'email' | 'code' | 'password' | 'success'>('email');
   const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotCode, setForgotCode] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [showForgotNewPassword, setShowForgotNewPassword] = useState(false);
+  const [showForgotConfirmPassword, setShowForgotConfirmPassword] = useState(false);
+  const [forgotUserId, setForgotUserId] = useState<string | undefined>(undefined);
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotSuccess, setForgotSuccess] = useState(false);
+  const [forgotNotice, setForgotNotice] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
 
   // Validation errors
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -217,27 +228,93 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   const handleForgotPassword = () => {
+    setForgotStep('email');
     setForgotEmail(identifier.includes('@') ? identifier : '');
+    setForgotCode('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+    setForgotNotice(null);
     setForgotSuccess(false);
     setForgotModalVisible(true);
   };
 
+  // Step 1: Send 6-digit verification code to user email / phone
   const handleSendResetEmail = async () => {
-    const emailToReset = forgotEmail.trim();
-    if (!emailToReset || !/\S+@\S+\.\S+/.test(emailToReset)) {
-      showWarning('Invalid Email', 'Please enter a valid email address to receive password reset instructions.');
+    const input = forgotEmail.trim();
+    if (!input) {
+      setForgotNotice({ type: 'error', message: 'Please enter your registered Email, Mobile, or Farmer ID.' });
       return;
     }
 
     setForgotLoading(true);
+    setForgotNotice(null);
     try {
-      await sendPasswordRecovery(emailToReset);
+      const res = await sendPasswordRecoveryCode(input);
       setForgotLoading(false);
+      setForgotEmail(res.email);
+      setForgotStep('code');
+      setForgotNotice({
+        type: 'success',
+        message: `6-digit security code sent to ${res.email}. Valid for 15 minutes.`,
+      });
+    } catch (err: any) {
+      setForgotLoading(false);
+      const msg = err?.message || 'Could not verify farmer account. Please check details or sign up.';
+      setForgotNotice({ type: 'error', message: msg });
+    }
+  };
+
+  // Step 2: Verify 6-digit code
+  const handleVerifyCode = async () => {
+    const cleanCode = forgotCode.trim();
+    if (!cleanCode || cleanCode.length !== 6) {
+      setForgotNotice({ type: 'error', message: 'Please enter the 6-digit numeric verification code.' });
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotNotice(null);
+    try {
+      const res = await verifyPasswordRecoveryCode(forgotEmail, cleanCode);
+      setForgotLoading(false);
+      if (res.userId) {
+        setForgotUserId(res.userId);
+      }
+      setForgotStep('password');
+      setForgotNotice({ type: 'success', message: 'Code verified successfully! Please enter your new password.' });
+    } catch (err: any) {
+      setForgotLoading(false);
+      const msg = err?.message || 'Invalid or expired verification code. Please try again or request a new code.';
+      setForgotNotice({ type: 'error', message: msg });
+    }
+  };
+
+  // Step 3: Update password
+  const handleResetPasswordSubmit = async () => {
+    if (!forgotNewPassword) {
+      setForgotNotice({ type: 'error', message: 'Please enter your new password.' });
+      return;
+    }
+    if (forgotNewPassword.length < 6) {
+      setForgotNotice({ type: 'error', message: 'New password must be at least 6 characters long.' });
+      return;
+    }
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      setForgotNotice({ type: 'error', message: 'Passwords do not match. Please re-enter carefully.' });
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotNotice(null);
+    try {
+      await updatePasswordWithCode(forgotEmail, forgotCode, forgotNewPassword, forgotUserId);
+      setForgotLoading(false);
+      setForgotStep('success');
       setForgotSuccess(true);
     } catch (err: any) {
       setForgotLoading(false);
-      const msg = err?.message || 'Could not send reset email. Please try again.';
-      showError('Reset Request', msg);
+      const msg = err?.message || 'Failed to update password. Please verify the code and try again.';
+      setForgotNotice({ type: 'error', message: msg });
     }
   };
 
@@ -581,7 +658,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           </View>
         </ScrollView>
 
-        {/* FORGOT PASSWORD MODAL */}
+        {/* FORGOT PASSWORD MULTI-STEP MODAL (Matches Farmer Web Dashboard) */}
         <Modal
           visible={forgotModalVisible}
           transparent
@@ -590,9 +667,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         >
           <View style={styles.modalOverlay}>
             <View style={styles.modalCard}>
+              {/* Header with step icon & close */}
               <View style={styles.modalHeader}>
                 <View style={styles.modalHeaderIconCircle}>
-                  <Ionicons name="key-outline" size={22} color={colors.primary} />
+                  {forgotStep === 'success' ? (
+                    <Ionicons name="checkmark-done" size={22} color={colors.success} />
+                  ) : forgotStep === 'password' ? (
+                    <Ionicons name="lock-closed" size={20} color={colors.primary} />
+                  ) : forgotStep === 'code' ? (
+                    <Ionicons name="shield-checkmark" size={20} color={colors.primary} />
+                  ) : (
+                    <Ionicons name="key-outline" size={20} color={colors.primary} />
+                  )}
                 </View>
                 <TouchableOpacity
                   onPress={() => setForgotModalVisible(false)}
@@ -603,38 +689,64 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.modalTitle}>Reset Your Password</Text>
-              <Text style={styles.modalSub}>
-                Enter the email address registered with your Khetivo farm account. We’ll send you a secure password reset link.
-              </Text>
-
-              {forgotSuccess ? (
-                <View style={styles.successBox}>
-                  <Ionicons name="checkmark-circle" size={24} color={colors.success} />
-                  <Text style={styles.successTitle}>Recovery Email Sent!</Text>
-                  <Text style={styles.successSub}>
-                    Please check your inbox ({forgotEmail}) for instructions to reset your password.
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.modalPrimaryBtn}
-                    onPress={() => setForgotModalVisible(false)}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.modalPrimaryBtnText}>Back to Sign In</Text>
-                  </TouchableOpacity>
+              {/* Step indicator breadcrumb (1: Identify -> 2: Security Code -> 3: New Password) */}
+              {forgotStep !== 'success' && (
+                <View style={styles.stepProgressBar}>
+                  <View style={[styles.stepDot, forgotStep === 'email' ? styles.stepDotActive : styles.stepDotDone]}>
+                    <Text style={[styles.stepDotText, (forgotStep === 'email' || forgotStep === 'code' || forgotStep === 'password') && styles.stepDotTextActive]}>1</Text>
+                  </View>
+                  <View style={[styles.stepLine, (forgotStep === 'code' || forgotStep === 'password') && styles.stepLineActive]} />
+                  <View style={[styles.stepDot, forgotStep === 'code' ? styles.stepDotActive : (forgotStep === 'password' ? styles.stepDotDone : styles.stepDotInactive)]}>
+                    <Text style={[styles.stepDotText, (forgotStep === 'code' || forgotStep === 'password') && styles.stepDotTextActive]}>2</Text>
+                  </View>
+                  <View style={[styles.stepLine, forgotStep === 'password' && styles.stepLineActive]} />
+                  <View style={[styles.stepDot, forgotStep === 'password' ? styles.stepDotActive : styles.stepDotInactive]}>
+                    <Text style={[styles.stepDotText, forgotStep === 'password' && styles.stepDotTextActive]}>3</Text>
+                  </View>
                 </View>
-              ) : (
+              )}
+
+              {/* Status / Alert Banner */}
+              {forgotNotice && (
+                <View style={[
+                  styles.noticeBox,
+                  forgotNotice.type === 'error' ? styles.noticeBoxError : styles.noticeBoxSuccess
+                ]}>
+                  <Ionicons
+                    name={forgotNotice.type === 'error' ? 'alert-circle' : 'checkmark-circle'}
+                    size={16}
+                    color={forgotNotice.type === 'error' ? colors.danger : colors.success}
+                  />
+                  <Text style={[
+                    styles.noticeText,
+                    forgotNotice.type === 'error' ? styles.noticeTextError : styles.noticeTextSuccess
+                  ]}>
+                    {forgotNotice.message}
+                  </Text>
+                </View>
+              )}
+
+              {/* STEP 1: Enter Email / Mobile / Farmer ID */}
+              {forgotStep === 'email' && (
                 <View style={styles.modalForm}>
+                  <Text style={styles.modalTitle}>Reset Your Password</Text>
+                  <Text style={styles.modalSub}>
+                    Enter your registered Email, Mobile, or Farmer ID. We will generate and send a 6-digit security code to your registered inbox.
+                  </Text>
+
                   <View style={styles.inputGroup}>
-                    <Text style={styles.inputLabel}>Registered Email Address</Text>
+                    <Text style={styles.inputLabel}>Registered Email or Mobile</Text>
                     <View style={styles.inputContainer}>
                       <Ionicons name="mail-outline" size={18} color="#55685D" style={styles.inputIcon} />
                       <TextInput
                         style={styles.textInput}
-                        placeholder="farmer@khetivo.farm"
+                        placeholder="farmer@khetivo.farm or +91 98..."
                         placeholderTextColor="#9CA3AF"
                         value={forgotEmail}
-                        onChangeText={setForgotEmail}
+                        onChangeText={(txt) => {
+                          setForgotEmail(txt);
+                          if (forgotNotice) setForgotNotice(null);
+                        }}
                         keyboardType="email-address"
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -652,8 +764,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
                       <>
-                        <Text style={styles.modalPrimaryBtnText}>Send Reset Link</Text>
-                        <Feather name="send" size={15} color="#FFFFFF" />
+                        <Text style={styles.modalPrimaryBtnText}>Send 6-Digit Code</Text>
+                        <Feather name="arrow-right" size={16} color="#FFFFFF" />
                       </>
                     )}
                   </TouchableOpacity>
@@ -664,6 +776,203 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     activeOpacity={0.7}
                   >
                     <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* STEP 2: Enter 6-digit Code */}
+              {forgotStep === 'code' && (
+                <View style={styles.modalForm}>
+                  <Text style={styles.modalTitle}>Enter Security Code</Text>
+                  <Text style={styles.modalSub}>
+                    We sent a 6-digit verification code to <Text style={{ fontWeight: '700', color: colors.text }}>{forgotEmail}</Text>. Enter the code below.
+                  </Text>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>6-Digit Verification Code</Text>
+                    <View style={styles.inputContainer}>
+                      <Ionicons name="keypad-outline" size={18} color="#55685D" style={styles.inputIcon} />
+                      <TextInput
+                        style={[styles.textInput, styles.codeInput]}
+                        placeholder="• • • • • •"
+                        placeholderTextColor="#9CA3AF"
+                        value={forgotCode}
+                        onChangeText={(txt) => {
+                          const digitsOnly = txt.replace(/\D/g, '').slice(0, 6);
+                          setForgotCode(digitsOnly);
+                          if (forgotNotice) setForgotNotice(null);
+                        }}
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        autoFocus
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.resendRow}>
+                    <TouchableOpacity
+                      onPress={handleSendResetEmail}
+                      disabled={forgotLoading}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.resendText}>Resend Code</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setForgotStep('email');
+                        setForgotNotice(null);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.changeEmailText}>Change Email</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.modalPrimaryBtn, forgotLoading && styles.submitBtnDisabled]}
+                    onPress={handleVerifyCode}
+                    disabled={forgotLoading}
+                    activeOpacity={0.85}
+                  >
+                    {forgotLoading ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <>
+                        <Text style={styles.modalPrimaryBtnText}>Verify Security Code</Text>
+                        <Feather name="shield" size={15} color="#FFFFFF" />
+                      </>
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => {
+                      setForgotStep('email');
+                      setForgotNotice(null);
+                    }}
+                    style={styles.modalCancelBtn}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.modalCancelBtnText}>Back to Email</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* STEP 3: Set New Password */}
+              {forgotStep === 'password' && (
+                <View style={styles.modalForm}>
+                  <Text style={styles.modalTitle}>Set New Password</Text>
+                  <Text style={styles.modalSub}>
+                    Choose a strong password with at least 6 characters for your Khetivo farmer account.
+                  </Text>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>New Password</Text>
+                    <View style={styles.inputContainer}>
+                      <Ionicons name="lock-closed-outline" size={18} color="#55685D" style={styles.inputIcon} />
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="At least 6 characters"
+                        placeholderTextColor="#9CA3AF"
+                        value={forgotNewPassword}
+                        onChangeText={(txt) => {
+                          setForgotNewPassword(txt);
+                          if (forgotNotice) setForgotNotice(null);
+                        }}
+                        secureTextEntry={!showForgotNewPassword}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                      />
+                      <TouchableOpacity
+                        onPress={() => setShowForgotNewPassword(!showForgotNewPassword)}
+                        style={styles.eyeBtn}
+                      >
+                        <Ionicons
+                          name={showForgotNewPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={18}
+                          color="#55685D"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Confirm New Password</Text>
+                    <View style={styles.inputContainer}>
+                      <Ionicons name="lock-closed-outline" size={18} color="#55685D" style={styles.inputIcon} />
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="Re-enter new password"
+                        placeholderTextColor="#9CA3AF"
+                        value={forgotConfirmPassword}
+                        onChangeText={(txt) => {
+                          setForgotConfirmPassword(txt);
+                          if (forgotNotice) setForgotNotice(null);
+                        }}
+                        secureTextEntry={!showForgotConfirmPassword}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                      />
+                      <TouchableOpacity
+                        onPress={() => setShowForgotConfirmPassword(!showForgotConfirmPassword)}
+                        style={styles.eyeBtn}
+                      >
+                        <Ionicons
+                          name={showForgotConfirmPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={18}
+                          color="#55685D"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.modalPrimaryBtn, forgotLoading && styles.submitBtnDisabled]}
+                    onPress={handleResetPasswordSubmit}
+                    disabled={forgotLoading}
+                    activeOpacity={0.85}
+                  >
+                    {forgotLoading ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <>
+                        <Text style={styles.modalPrimaryBtnText}>Update Password</Text>
+                        <Feather name="check" size={16} color="#FFFFFF" />
+                      </>
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={() => setForgotStep('code')}
+                    style={styles.modalCancelBtn}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.modalCancelBtnText}>Back to Code</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* STEP 4: Success confirmation */}
+              {forgotStep === 'success' && (
+                <View style={styles.successBox}>
+                  <View style={styles.successBadgeCircle}>
+                    <Ionicons name="checkmark-circle" size={52} color={colors.success} />
+                  </View>
+                  <Text style={styles.successTitle}>Password Reset Successful!</Text>
+                  <Text style={styles.successSub}>
+                    Your Khetivo farm account password has been securely updated. You can now sign in with your new password.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.modalPrimaryBtn}
+                    onPress={() => {
+                      setForgotModalVisible(false);
+                      setIdentifier(forgotEmail);
+                      setPassword('');
+                      setMode('signin');
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.modalPrimaryBtnText}>Sign In Now</Text>
+                    <Feather name="arrow-right" size={15} color="#FFFFFF" />
                   </TouchableOpacity>
                 </View>
               )}
@@ -1067,6 +1376,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 8,
   },
+  successBadgeCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#E7F3EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
   successTitle: {
     fontSize: 16,
     fontWeight: '700',
@@ -1078,6 +1396,107 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 12,
+  },
+  stepProgressBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    paddingHorizontal: 20,
+  },
+  stepDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1.5,
+    borderColor: '#D1D5DB',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stepDotActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  stepDotDone: {
+    backgroundColor: '#E7F3EB',
+    borderColor: colors.primary,
+  },
+  stepDotInactive: {
+    backgroundColor: '#F3F4F6',
+    borderColor: '#D1D5DB',
+  },
+  stepDotText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#9CA3AF',
+  },
+  stepDotTextActive: {
+    color: '#FFFFFF',
+  },
+  stepLine: {
+    flex: 1,
+    height: 2,
+    backgroundColor: '#E5E7EB',
+    marginHorizontal: 8,
+  },
+  stepLineActive: {
+    backgroundColor: colors.primary,
+  },
+  noticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginBottom: 12,
+  },
+  noticeBoxError: {
+    backgroundColor: '#FDF2F2',
+    borderWidth: 1,
+    borderColor: '#F87171',
+  },
+  noticeBoxSuccess: {
+    backgroundColor: '#E7F3EB',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  noticeTextError: {
+    color: '#B91C1C',
+    fontWeight: '500',
+  },
+  noticeTextSuccess: {
+    color: '#15803D',
+    fontWeight: '600',
+  },
+  codeInput: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: 6,
+    textAlign: 'center',
+  },
+  resendRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    marginTop: -4,
+  },
+  resendText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  changeEmailText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
 });
 

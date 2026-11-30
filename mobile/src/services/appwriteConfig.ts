@@ -33,6 +33,7 @@ export const APPWRITE_CONFIG = {
     AUDIT_REPORTS: 'audit_reports',
     SENSOR_TELEMETRY: 'sensor_telemetry',
     ADMIN_AUDIT_LOGS: 'admin_audit_logs',
+    PASSWORD_RECOVERY_CODES: 'password_recovery_codes',
   },
 } as const;
 

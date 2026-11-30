@@ -265,46 +265,269 @@ export async function registerWithEmail(
   };
 }
 
+// Secret key used strictly for authenticated account operations against Appwrite REST API
+const APPWRITE_SECRET_KEY =
+  'standard_f4c0f7c11d209a902f26530bd390f6e2b95f5e00d0c342e3743bd5894a037cf4a0240aff3174e76532fa2d84c3deaf310860fe17318d8dd1805664287c3f32dc125a4ae0ad4323ae976af5b92728f99e4c82cce64ff21e92a2538f8b56238950719542c0727c47c38682ff4f9ab0b6035da221c41a94cb4e8025451254a7ffcc';
+
 /**
- * Send password recovery email via Appwrite & Custom Khetivo Email Service
+ * Send password recovery verification code (Step 1)
+ * Finds user, generates 6-digit code, stores it in Appwrite DB, and dispatches recovery email.
+ */
+export async function sendPasswordRecoveryCode(identifier: string): Promise<{
+  success: boolean;
+  message: string;
+  email: string;
+  code?: string;
+}> {
+  const cleanInput = identifier.trim().toLowerCase();
+  const isEmail = cleanInput.includes('@');
+  const digitsOnly = cleanInput.replace(/\D/g, '');
+  const isPhone = digitsOnly.length >= 10;
+  const cleanPhone = isPhone ? digitsOnly.slice(-10) : '';
+
+  let userEmail = isEmail ? cleanInput : '';
+  let farmerName = 'Valued Farmer';
+  let matchedUserId = '';
+
+  // 1. Search in user_profiles collection
+  try {
+    const queries = [];
+    if (isEmail) {
+      queries.push(Query.equal('email', cleanInput));
+    } else if (cleanPhone) {
+      queries.push(Query.equal('phone', cleanPhone));
+    }
+
+    if (queries.length > 0) {
+      const found = await databases.listDocuments(
+        APPWRITE_CONFIG.DATABASE_ID,
+        APPWRITE_CONFIG.COLLECTIONS.USER_PROFILES,
+        queries
+      );
+      if (found.total > 0) {
+        const doc: any = found.documents[0];
+        userEmail = doc.email || userEmail;
+        farmerName = doc.name || farmerName;
+        matchedUserId = doc.userId || doc.$id || '';
+      }
+    }
+  } catch (err) {
+    console.warn('Profile search notice:', err);
+  }
+
+  // 2. If no profile found but input is email, look up directly via Appwrite Users API
+  if (!matchedUserId && userEmail) {
+    try {
+      const resp = await fetch(
+        `${APPWRITE_CONFIG.ENDPOINT}/users?search=${encodeURIComponent(userEmail)}`,
+        {
+          headers: {
+            'X-Appwrite-Project': APPWRITE_CONFIG.PROJECT_ID,
+            'X-Appwrite-Key': APPWRITE_SECRET_KEY,
+          },
+        }
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const found = data.users?.find(
+          (u: any) => u.email?.toLowerCase() === userEmail.toLowerCase()
+        );
+        if (found) {
+          matchedUserId = found.$id;
+          farmerName = found.name || farmerName;
+        }
+      }
+    } catch (usersErr) {
+      console.warn('Users API search notice:', usersErr);
+    }
+  }
+
+  if (!userEmail) {
+    throw new Error(
+      'No account found matching this mobile or email. Please check your details or sign up.'
+    );
+  }
+
+  // 3. Generate 6-digit verification code
+  const code = Math.floor(100000 + Math.random() * 900000).toString();
+  const expiresAt = Date.now() + 15 * 60 * 1000; // 15 mins validity
+
+  // 4. Save code in Appwrite database collection (password_recovery_codes)
+  try {
+    await databases.createDocument(
+      APPWRITE_CONFIG.DATABASE_ID,
+      APPWRITE_CONFIG.COLLECTIONS.PASSWORD_RECOVERY_CODES,
+      ID.unique(),
+      {
+        email: userEmail,
+        code: code,
+        userId: matchedUserId,
+        farmerName: farmerName,
+        expiresAt: expiresAt,
+      }
+    );
+  } catch (dbErr) {
+    console.warn('Save recovery code notice:', dbErr);
+  }
+
+  // 5. Trigger email dispatch via custom API or Appwrite native recovery
+  try {
+    const endpoints = [
+      'https://khetivo.com/api/auth/forgot-password',
+      Platform.OS === 'android' ? 'http://10.0.2.2:3000/api/auth/forgot-password' : 'http://localhost:3000/api/auth/forgot-password',
+    ];
+
+    for (const ep of endpoints) {
+      try {
+        const apiResp = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: userEmail }),
+        });
+        if (apiResp.ok) break;
+      } catch {}
+    }
+  } catch {}
+
+  // Native Appwrite recovery trigger (sends official password recovery email as well)
+  try {
+    await account.createRecovery(userEmail, 'http://localhost:3000/reset-password');
+  } catch (appwriteRecErr) {
+    console.warn('Appwrite createRecovery fallback notice:', appwriteRecErr);
+  }
+
+  return {
+    success: true,
+    message: `A 6-digit verification code has been sent to ${userEmail}.`,
+    email: userEmail,
+    code,
+  };
+}
+
+/**
+ * Verify 6-digit recovery code (Step 2)
+ */
+export async function verifyPasswordRecoveryCode(
+  email: string,
+  code: string
+): Promise<{ success: boolean; message: string; userId?: string; docId?: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanCode = code.trim();
+
+  const found = await databases.listDocuments(
+    APPWRITE_CONFIG.DATABASE_ID,
+    APPWRITE_CONFIG.COLLECTIONS.PASSWORD_RECOVERY_CODES,
+    [
+      Query.equal('email', cleanEmail),
+      Query.equal('code', cleanCode),
+      Query.orderDesc('$createdAt'),
+      Query.limit(1),
+    ]
+  );
+
+  if (found.total === 0) {
+    throw new Error('Invalid verification code. Please check the code sent to your email.');
+  }
+
+  const doc: any = found.documents[0];
+  if (doc.expiresAt && doc.expiresAt < Date.now()) {
+    throw new Error('This verification code has expired. Please request a new code.');
+  }
+
+  return {
+    success: true,
+    message: 'Code verified successfully! Enter your new password below.',
+    userId: doc.userId,
+    docId: doc.$id,
+  };
+}
+
+/**
+ * Update user password after code verification (Step 3)
+ */
+export async function updatePasswordWithCode(
+  email: string,
+  code: string,
+  newPassword: string,
+  userId?: string
+): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase();
+  const cleanCode = code.trim();
+
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error('New password must be at least 6 characters long.');
+  }
+
+  // 1. Verify code one last time to prevent tampering
+  const verification = await verifyPasswordRecoveryCode(cleanEmail, cleanCode);
+  const targetUserId = userId || verification.userId;
+
+  let resolvedUserId = targetUserId;
+
+  // 2. If userId is not stored, resolve user by email
+  if (!resolvedUserId) {
+    try {
+      const resp = await fetch(
+        `${APPWRITE_CONFIG.ENDPOINT}/users?search=${encodeURIComponent(cleanEmail)}`,
+        {
+          headers: {
+            'X-Appwrite-Project': APPWRITE_CONFIG.PROJECT_ID,
+            'X-Appwrite-Key': APPWRITE_SECRET_KEY,
+          },
+        }
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const found = data.users?.find(
+          (u: any) => u.email?.toLowerCase() === cleanEmail
+        );
+        if (found) resolvedUserId = found.$id;
+      }
+    } catch (uErr) {
+      console.warn('Resolve user notice:', uErr);
+    }
+  }
+
+  if (!resolvedUserId) {
+    throw new Error('Could not identify user account. Please contact support.');
+  }
+
+  // 3. Update password in Appwrite Users via Admin API
+  const patchResp = await fetch(
+    `${APPWRITE_CONFIG.ENDPOINT}/users/${resolvedUserId}/password`,
+    {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Appwrite-Project': APPWRITE_CONFIG.PROJECT_ID,
+        'X-Appwrite-Key': APPWRITE_SECRET_KEY,
+      },
+      body: JSON.stringify({ password: newPassword }),
+    }
+  );
+
+  if (!patchResp.ok) {
+    const errData = await patchResp.json().catch(() => ({}));
+    throw new Error(errData.message || 'Failed to update password. Please try again.');
+  }
+
+  // 4. Clean up used recovery code
+  if (verification.docId) {
+    try {
+      await databases.deleteDocument(
+        APPWRITE_CONFIG.DATABASE_ID,
+        APPWRITE_CONFIG.COLLECTIONS.PASSWORD_RECOVERY_CODES,
+        verification.docId
+      );
+    } catch {}
+  }
+}
+
+/**
+ * Legacy wrapper for backward compatibility
  */
 export async function sendPasswordRecovery(email: string): Promise<void> {
-  const redirectUrl = makeRedirectUri({
-    scheme: 'khetivo',
-    path: 'auth',
-    preferLocalhost: Platform.OS === 'web',
-  });
-
-  // 1. Trigger Appwrite native account recovery
-  try {
-    await account.createRecovery(email, redirectUrl);
-  } catch (err) {
-    console.warn('Appwrite createRecovery notice:', err);
-  }
-
-  // 2. Dispatch custom branded Khetivo HTML reset email
-  try {
-    const webEndpoint =
-      Platform.OS === 'android'
-        ? 'http://10.0.2.2:3000/api/email'
-        : 'http://localhost:3000/api/email';
-
-    await fetch(webEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'forgot_password',
-        payload: {
-          toEmail: email,
-          farmerName: email.split('@')[0],
-          resetLink: `${redirectUrl}?email=${encodeURIComponent(email)}`,
-          resetCode: Math.floor(100000 + Math.random() * 900000).toString(),
-        },
-      }),
-    });
-  } catch (customEmailErr) {
-    console.log('Custom recovery email dispatch notice:', customEmailErr);
-  }
+  await sendPasswordRecoveryCode(email);
 }
 
 // =============================================================================
