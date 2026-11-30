@@ -153,6 +153,125 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </TouchableOpacity>
 
         {/* ========================================================================= */}
+        {/* 3.1 FARMER DASHBOARD CORE MODULES GRID                                    */}
+        {/* Matches web farmer dashboard capabilities                                 */}
+        {/* ========================================================================= */}
+        <View style={styles.modulesCard}>
+          <View style={styles.modulesHeader}>
+            <Text style={styles.modulesTitle}>Farmer Dashboard Modules</Text>
+            <TouchableOpacity onPress={() => onNavigate('more')} activeOpacity={0.7}>
+              <Text style={styles.modulesLink}>All Features →</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.modulesGrid}>
+            {/* 1. Farms */}
+            <TouchableOpacity
+              style={styles.moduleItem}
+              onPress={() => onNavigate('parcels')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.moduleIconBox, { backgroundColor: '#E7F3EB' }]}>
+                <MaterialCommunityIcons name="map-marker-radius" size={22} color={colors.primary} />
+              </View>
+              <Text style={styles.moduleLabel}>My Farms</Text>
+              <Text style={styles.moduleSub}>{farms.length} Holdings</Text>
+            </TouchableOpacity>
+
+            {/* 2. Tasks */}
+            <TouchableOpacity
+              style={styles.moduleItem}
+              onPress={() => onNavigate('tasks')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.moduleIconBox, { backgroundColor: '#FEF3C7' }]}>
+                <MaterialCommunityIcons name="checkbox-marked-outline" size={22} color="#D97706" />
+              </View>
+              <Text style={styles.moduleLabel}>Tasks</Text>
+              <Text style={styles.moduleSub}>Daily Shifts</Text>
+            </TouchableOpacity>
+
+            {/* 3. Crop Management */}
+            <TouchableOpacity
+              style={styles.moduleItem}
+              onPress={() => onNavigate('crops')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.moduleIconBox, { backgroundColor: '#DCFCE7' }]}>
+                <MaterialCommunityIcons name="sprout" size={22} color="#15803D" />
+              </View>
+              <Text style={styles.moduleLabel}>Crops</Text>
+              <Text style={styles.moduleSub}>{displayCrops.length} Active</Text>
+            </TouchableOpacity>
+
+            {/* 4. Weather */}
+            <TouchableOpacity
+              style={styles.moduleItem}
+              onPress={() => onNavigate('weather')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.moduleIconBox, { backgroundColor: '#DBEAFE' }]}>
+                <MaterialCommunityIcons name="weather-partly-cloudy" size={22} color="#2563EB" />
+              </View>
+              <Text style={styles.moduleLabel}>Weather</Text>
+              <Text style={styles.moduleSub}>7-Day Radar</Text>
+            </TouchableOpacity>
+
+            {/* 5. Stats / Ledger */}
+            <TouchableOpacity
+              style={styles.moduleItem}
+              onPress={() => onNavigate('ledger')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.moduleIconBox, { backgroundColor: '#E7F3EB' }]}>
+                <MaterialCommunityIcons name="receipt-text-outline" size={22} color={colors.primary} />
+              </View>
+              <Text style={styles.moduleLabel}>Stats & P&L</Text>
+              <Text style={styles.moduleSub}>Mandi Ledger</Text>
+            </TouchableOpacity>
+
+            {/* 6. Reports */}
+            <TouchableOpacity
+              style={styles.moduleItem}
+              onPress={() => onNavigate('reports')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.moduleIconBox, { backgroundColor: '#E0F2FE' }]}>
+                <Ionicons name="bar-chart-outline" size={22} color="#0284C7" />
+              </View>
+              <Text style={styles.moduleLabel}>Reports</Text>
+              <Text style={styles.moduleSub}>Audits & CSV</Text>
+            </TouchableOpacity>
+
+            {/* 7. Inventory */}
+            <TouchableOpacity
+              style={styles.moduleItem}
+              onPress={() => onNavigate('inventory')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.moduleIconBox, { backgroundColor: '#F3E8FF' }]}>
+                <MaterialCommunityIcons name="package-variant-closed" size={22} color="#7C3AED" />
+              </View>
+              <Text style={styles.moduleLabel}>Inventory</Text>
+              <Text style={styles.moduleSub}>Seed & Stores</Text>
+            </TouchableOpacity>
+
+            {/* 8. Fleet & Team */}
+            <TouchableOpacity
+              style={styles.moduleItem}
+              onPress={() => onNavigate('equipment')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.moduleIconBox, { backgroundColor: '#FFEDD5' }]}>
+                <MaterialCommunityIcons name="tractor" size={22} color="#EA580C" />
+              </View>
+              <Text style={styles.moduleLabel}>Equipment</Text>
+              <Text style={styles.moduleSub}>Fleet Tracker</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* ========================================================================= */}
         {/* 4. STATS / LEDGER SUMMARY CARD                                            */}
         {/* ========================================================================= */}
         <View style={styles.sectionCard}>
@@ -523,9 +642,71 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   weatherMetric: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
+    color: colors.textMuted,
+  },
+
+  // 3.1 Farmer Dashboard Core Modules Grid
+  modulesCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 12,
+  },
+  modulesHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  modulesTitle: {
+    fontSize: 14,
+    fontWeight: '800',
     color: colors.text,
+  },
+  modulesLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  modulesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'space-between',
+  },
+  moduleItem: {
+    width: '23%',
+    alignItems: 'center',
+    backgroundColor: '#F9FAF9',
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderWidth: 1,
+    borderColor: '#E8EFE9',
+  },
+  moduleIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  moduleLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.text,
+    textAlign: 'center',
+  },
+  moduleSub: {
+    fontSize: 9,
+    fontWeight: '500',
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: 2,
   },
 
   // Common Card Styles
