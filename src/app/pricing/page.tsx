@@ -140,10 +140,41 @@ export default function PricingPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
   const [pendingPlan, setPendingPlan] = useState<(typeof PLANS)[number] | null>(null);
+  const [plans, setPlans] = useState(PLANS);
 
   useEffect(() => {
     const uid = getCurrentUserId();
     setIsLoggedIn(Boolean(uid && uid !== "usr_guest" && uid !== "usr_default_farmer"));
+
+    try {
+      const saved = localStorage.getItem("khetivo_admin_plans");
+      if (saved) {
+        const adminPlans: Array<{ id?: string; name?: string; pricePerYear?: number; features?: string[] }> = JSON.parse(saved);
+        if (Array.isArray(adminPlans) && adminPlans.length > 0) {
+          setPlans(
+            PLANS.map((plan) => {
+              const match = adminPlans.find(
+                (ap) =>
+                  ap.id?.toLowerCase() === plan.id.toLowerCase() ||
+                  ap.name?.toLowerCase() === plan.name.toLowerCase()
+              );
+              if (!match) return plan;
+              const updatedAmount = typeof match.pricePerYear === "number" ? match.pricePerYear : plan.amount;
+              const updatedPrice =
+                plan.id === "enterprise" && updatedAmount === 0
+                  ? plan.price
+                  : `₹${updatedAmount.toLocaleString("en-IN")}`;
+              return {
+                ...plan,
+                amount: updatedAmount,
+                price: updatedPrice,
+                features: Array.isArray(match.features) && match.features.length > 0 ? match.features : plan.features,
+              };
+            })
+          );
+        }
+      }
+    } catch {}
   }, []);
 
   const loadRazorpayScript = () =>
@@ -567,7 +598,7 @@ export default function PricingPage() {
           </div>
         )}
         <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch">
-          {PLANS.map((plan) => (
+          {plans.map((plan) => (
             <div
               key={plan.name}
               className={`rounded-2xl border p-6 flex flex-col justify-between shadow-xs ${plan.cardClass}`}
