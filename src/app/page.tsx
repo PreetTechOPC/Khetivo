@@ -684,11 +684,6 @@ export default function Home() {
   // Pricing toggle: monthly vs annual
   const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">("annual");
 
-  // ROI Calculator states
-  const [farmAcres, setFarmAcres] = useState<number>(20);
-  const [cropType, setCropType] = useState<string>("Wheat & Paddy");
-  const [irrigationType, setIrrigationType] = useState<string>("Tubewell / Sub-surface");
-
   // FAQ Accordion open index
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -701,12 +696,6 @@ export default function Home() {
     crop: "Wheat & Paddy",
     mode: "field",
   });
-
-  // Calculate dynamic ROI values
-  const estimatedWaterSaved = farmAcres * 36000; // liters per year
-  const estimatedInputSaved = farmAcres * 3500; // ₹ per year
-  const estimatedYieldBoost = farmAcres * 9200; // ₹ per year
-  const totalNetGain = estimatedInputSaved + estimatedYieldBoost;
 
   const handleDemoSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -779,9 +768,6 @@ export default function Home() {
             <a href="#solutions" className="hover:text-[var(--color-secondary)] transition-colors">
               Smart Solutions
             </a>
-            <a href="#calculator" className="hover:text-[var(--color-secondary)] transition-colors">
-              ROI Calculator
-            </a>
             <a href="#how-it-works" className="hover:text-[var(--color-secondary)] transition-colors">
               How It Works
             </a>
@@ -846,13 +832,6 @@ export default function Home() {
               className="block text-sm font-semibold text-[var(--color-text)] py-1.5"
             >
               Smart Solutions
-            </a>
-            <a
-              href="#calculator"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-sm font-semibold text-[var(--color-text)] py-1.5"
-            >
-              ROI Calculator
             </a>
             <a
               href="#how-it-works"
@@ -1477,134 +1456,6 @@ export default function Home() {
               <p className="text-xs text-[var(--color-text-muted)] font-normal leading-relaxed">
                 District-specific bulletins on yellow rust, pink bollworm, and fertilizer dosages. Request on-site field visits from agronomists with GPS-tagged inspection reports.
               </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 7. INTERACTIVE FARM ROI CALCULATOR                                        */}
-      {/* ========================================================================= */}
-      <section id="calculator" className="py-16 sm:py-24 bg-[var(--color-background)] border-b border-[var(--color-border)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-secondary)] bg-[var(--color-surface)] px-3 py-1 rounded-full border border-[var(--color-border)]">
-              Interactive ROI
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--color-primary)]">
-              Calculate Your Estimated Savings &amp; Profit Boost
-            </h2>
-            <p className="text-sm text-[var(--color-text-muted)] font-normal">
-              Based on empirical field trials conducted with over 45,000 acres in Punjab, Haryana, and Rajasthan.
-            </p>
-          </div>
-
-          <div className="max-w-4xl mx-auto bg-white rounded-3xl border border-[var(--color-border)] p-6 sm:p-10 shadow-sm">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              {/* Inputs */}
-              <div className="lg:col-span-6 space-y-5">
-                <div>
-                  <div className="flex justify-between items-center text-xs font-semibold text-[#26352D] mb-1.5">
-                    <span>Your Total Farm Land</span>
-                    <span className="text-[#0C4B32] font-bold text-sm">{farmAcres} Acres</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={2}
-                    max={100}
-                    step={1}
-                    value={farmAcres}
-                    onChange={(e) => setFarmAcres(Number(e.target.value))}
-                    className="w-full accent-[#0C4B32] cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[10px] text-[#889B90] mt-1">
-                    <span>2 Acres</span>
-                    <span>50 Acres</span>
-                    <span>100 Acres</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#26352D] mb-1.5">
-                    Primary Crop Season
-                  </label>
-                  <select
-                    value={cropType}
-                    onChange={(e) => setCropType(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-[#FBFDFB] border border-[#DCE6DE] rounded-xl outline-none text-[#26352D] font-medium cursor-pointer"
-                  >
-                    <option value="Wheat & Paddy">Wheat &amp; Paddy (Rice)</option>
-                    <option value="Mustard & Barley">Mustard &amp; Barley</option>
-                    <option value="Bt Cotton & Maize">Bt Cotton &amp; Maize</option>
-                    <option value="Sugarcane & Fodder">Sugarcane &amp; Dairy Fodder</option>
-                    <option value="Potato & Vegetables">Potato &amp; Commercial Vegetables</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#26352D] mb-1.5">
-                    Existing Irrigation Setup
-                  </label>
-                  <select
-                    value={irrigationType}
-                    onChange={(e) => setIrrigationType(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-[#FBFDFB] border border-[#DCE6DE] rounded-xl outline-none text-[#26352D] font-medium cursor-pointer"
-                  >
-                    <option value="Tubewell / Flood">Tubewell / Flood Irrigation</option>
-                    <option value="Canal + Borewell">Canal Water + Diesel Generator</option>
-                    <option value="Drip / Sprinkler">Drip / Micro-Irrigation System</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Output Results Card */}
-              <div className="lg:col-span-6 p-6 rounded-2xl bg-[#0C4B32] text-white space-y-4 shadow-lg">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 block">
-                  Projected Annual Gain for {farmAcres} Acres
-                </span>
-
-                <div className="text-3xl sm:text-4xl font-extrabold text-[#F9B21B]">
-                  ₹{totalNetGain.toLocaleString("en-IN")} <span className="text-sm font-normal text-white/80">/ Year</span>
-                </div>
-
-                <div className="space-y-2.5 pt-2 border-t border-white/20 text-xs text-white/90">
-                  <div className="flex items-center justify-between">
-                    <span className="text-white/80 flex items-center gap-1.5">
-                      <Droplets className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>Water &amp; Power Saved:</span>
-                    </span>
-                    <strong className="text-white font-mono">{estimatedWaterSaved.toLocaleString("en-IN")} Liters</strong>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-white/80 flex items-center gap-1.5">
-                      <DollarSign className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>Saved in Diesel &amp; Fertilizer:</span>
-                    </span>
-                    <strong className="text-white font-mono">₹{estimatedInputSaved.toLocaleString("en-IN")}</strong>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-white/80 flex items-center gap-1.5">
-                      <TrendingUp className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>Additional Yield Revenue:</span>
-                    </span>
-                    <strong className="text-[#F9B21B] font-mono">₹{estimatedYieldBoost.toLocaleString("en-IN")}</strong>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDemoSubmitted(false);
-                    setDemoModalOpen(true);
-                  }}
-                  className="w-full mt-2 py-3 rounded-xl bg-[#F9B21B] hover:bg-[#e5a015] text-[#26352D] font-bold text-xs transition-colors cursor-pointer shadow-md inline-flex items-center justify-center gap-2"
-                >
-                  <span>Verify These Numbers for Your Land</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -2250,7 +2101,6 @@ export default function Home() {
                 <li><a href="#solutions" className="hover:text-white transition-colors">AI Leaf Disease Scanner</a></li>
                 <li><a href="#solutions" className="hover:text-white transition-colors">Live APMC Mandi Watch</a></li>
                 <li><a href="#solutions" className="hover:text-white transition-colors">Satellite Crop Health</a></li>
-                <li><a href="#calculator" className="hover:text-white transition-colors">Farm ROI Calculator</a></li>
               </ul>
             </div>
 

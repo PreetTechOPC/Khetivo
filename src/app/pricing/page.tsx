@@ -397,9 +397,6 @@ export default function PricingPage() {
             <Link href="/#solutions" className="hover:text-[var(--color-secondary)] transition-colors">
               Smart Solutions
             </Link>
-            <Link href="/#calculator" className="hover:text-[var(--color-secondary)] transition-colors">
-              ROI Calculator
-            </Link>
             <Link href="/#how-it-works" className="hover:text-[var(--color-secondary)] transition-colors">
               How It Works
             </Link>
@@ -459,9 +456,6 @@ export default function PricingPage() {
             </Link>
             <Link href="/#solutions" onClick={() => setMobileMenuOpen(false)} className="block py-1.5 text-[var(--color-text)]">
               Smart Solutions
-            </Link>
-            <Link href="/#calculator" onClick={() => setMobileMenuOpen(false)} className="block py-1.5 text-[var(--color-text)]">
-              ROI Calculator
             </Link>
             <Link href="/#how-it-works" onClick={() => setMobileMenuOpen(false)} className="block py-1.5 text-[var(--color-text)]">
               How It Works
@@ -734,7 +728,6 @@ export default function PricingPage() {
                 <li><Link href="/#solutions" className="hover:text-white transition-colors">AI Leaf Disease Scanner</Link></li>
                 <li><Link href="/#solutions" className="hover:text-white transition-colors">Live APMC Mandi Watch</Link></li>
                 <li><Link href="/#solutions" className="hover:text-white transition-colors">Satellite Crop Health</Link></li>
-                <li><Link href="/#calculator" className="hover:text-white transition-colors">Farm ROI Calculator</Link></li>
               </ul>
             </div>
 
