@@ -722,10 +722,6 @@ export default function Home() {
       {/* 1. TOP ANNOUNCEMENT BANNER                                                */}
       {/* ========================================================================= */}
       <div className="bg-[#0C4B32] text-white text-xs py-2 px-4 text-center font-medium border-b border-[#278449]/40 flex items-center justify-center gap-2">
-        <span className="inline-flex items-center gap-1.5 bg-[#278449] text-white px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide">
-          <Sparkles className="w-3 h-3 text-[var(--color-accent)]" />
-          KHARIF & RABI 2026-27 ADVISORY LIVE
-        </span>
         <span className="hidden sm:inline text-white/90">
           Smart Irrigation & Yellow Rust Warning Network active across 45,000+ acres in Punjab & Haryana.
         </span>

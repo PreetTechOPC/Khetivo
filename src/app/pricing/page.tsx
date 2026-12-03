@@ -295,7 +295,10 @@ export default function PricingPage() {
               type: "success",
               text: `${plan.name} plan activated! Redirecting to your dashboard...`,
             });
-            setTimeout(() => router.push("/dashboard"), 1200);
+            setTimeout(
+              () => router.push(`/dashboard?payment=success&plan=${encodeURIComponent(plan.name)}`),
+              1200
+            );
           } catch {
             setStatusMessage({
               type: "error",

@@ -1709,11 +1709,23 @@ export default function DashboardPage() {
           }
 
           // Process live subscription
-          if (cloudSubscription && cloudSubscription.planTier) {
+          const localPlan =
+            typeof window !== "undefined"
+              ? localStorage.getItem(`khetivo_active_plan_${getCurrentUserId()}`)
+              : null;
+          if (cloudSubscription && cloudSubscription.planTier && cloudSubscription.planTier !== "starter") {
             setActivePlanId(cloudSubscription.planTier);
-          } else if (typeof window !== "undefined") {
-            const localPlan = localStorage.getItem(`khetivo_active_plan_${getCurrentUserId()}`);
-            if (localPlan) setActivePlanId(localPlan);
+            if (typeof window !== "undefined") {
+              try {
+                localStorage.setItem(`khetivo_active_plan_${getCurrentUserId()}`, cloudSubscription.planTier);
+              } catch {}
+            }
+          } else if (localPlan && localPlan !== "starter") {
+            setActivePlanId(localPlan);
+          } else if (cloudSubscription && cloudSubscription.planTier) {
+            setActivePlanId(cloudSubscription.planTier);
+          } else if (localPlan) {
+            setActivePlanId(localPlan);
           }
 
           // Process live crop master templates from Appwrite Cloud
@@ -3308,6 +3320,157 @@ export default function DashboardPage() {
 
   // Video Tutorial Modal
   const [isTutorialModalOpen, setIsTutorialModalOpen] = useState(false);
+
+  // Payment Success Animation Overlay
+  const [paymentSuccessPlan, setPaymentSuccessPlan] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("payment") === "success") {
+      setPaymentSuccessPlan(params.get("plan") || "Your Plan");
+      window.history.replaceState({}, "", "/dashboard");
+      const timer = setTimeout(() => setPaymentSuccessPlan(null), 2600);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
+  // Auto-translate any remaining English text nodes in the dashboard when language changes
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const origMap = (window as any).__khetivoOrigTextMap || new WeakMap<Text, string>();
+    (window as any).__khetivoOrigTextMap = origMap;
+
+    const cacheKey = `khetivo_tr_cache_${activeLanguage}`;
+    let cache: Record<string, string> = {};
+    try {
+      cache = JSON.parse(localStorage.getItem(cacheKey) || "{}");
+    } catch {}
+
+    const collectTextNodes = (root: Node): Text[] => {
+      const nodes: Text[] = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const parent = node.parentElement;
+          if (!parent) return NodeFilter.FILTER_REJECT;
+          const tag = parent.tagName;
+          if (tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT" || tag === "CODE" || tag === "PRE") {
+            return NodeFilter.FILTER_REJECT;
+          }
+          const val = node.nodeValue?.trim() || "";
+          if (!val || !/[A-Za-z]{2,}/.test(val)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      let curr: Node | null;
+      while ((curr = walker.nextNode())) {
+        nodes.push(curr as Text);
+      }
+      return nodes;
+    };
+
+    if (activeLanguage === "en") {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      let curr: Node | null;
+      while ((curr = walker.nextNode())) {
+        const orig = origMap.get(curr as Text);
+        if (orig !== undefined && curr.nodeValue !== orig) {
+          curr.nodeValue = orig;
+        }
+      }
+      return;
+    }
+
+    let cancelled = false;
+    let isRunning = false;
+    let rerunNeeded = false;
+
+    const applyCached = (nodes: Text[]) => {
+      const toFetch: { node: Text; text: string }[] = [];
+      for (const node of nodes) {
+        const current = node.nodeValue || "";
+        const orig = origMap.get(node) ?? current;
+        if (!origMap.has(node)) origMap.set(node, current);
+        const trimmed = orig.trim();
+        if (!trimmed || !/[A-Za-z]{2,}/.test(trimmed)) continue;
+
+        if (cache[trimmed]) {
+          const leading = orig.match(/^\s*/)?.[0] || "";
+          const trailing = orig.match(/\s*$/)?.[0] || "";
+          const nextVal = `${leading}${cache[trimmed]}${trailing}`;
+          if (node.nodeValue !== nextVal) node.nodeValue = nextVal;
+        } else {
+          toFetch.push({ node, text: trimmed });
+        }
+      }
+      return toFetch;
+    };
+
+    const translateMissing = async () => {
+      if (isRunning) {
+        rerunNeeded = true;
+        return;
+      }
+      isRunning = true;
+      try {
+        const nodes = collectTextNodes(document.body);
+        const toFetch = applyCached(nodes);
+        if (toFetch.length === 0) return;
+
+        const uniqueTexts = Array.from(new Set(toFetch.map((t) => t.text)));
+        for (let i = 0; i < uniqueTexts.length; i += 10) {
+          if (cancelled) return;
+          const chunk = uniqueTexts.slice(i, i + 10);
+          try {
+            const joined = chunk.join("\n");
+            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(
+              activeLanguage
+            )}&dt=t&q=${encodeURIComponent(joined)}`;
+            const res = await fetch(url);
+            if (!res.ok) continue;
+            const data = await res.json();
+            const fullTranslated = Array.isArray(data?.[0])
+              ? data[0].map((part: any) => part?.[0] || "").join("")
+              : "";
+            const parts = fullTranslated.split("\n");
+            if (parts.length === chunk.length) {
+              chunk.forEach((txt, idx) => {
+                if (parts[idx]?.trim()) cache[txt] = parts[idx].trim();
+              });
+            }
+          } catch {}
+        }
+
+        if (cancelled) return;
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(cache));
+        } catch {}
+
+        observer.disconnect();
+        applyCached(collectTextNodes(document.body));
+        if (!cancelled) {
+          observer.observe(document.body, { childList: true, subtree: true });
+        }
+      } finally {
+        isRunning = false;
+        if (rerunNeeded && !cancelled) {
+          rerunNeeded = false;
+          translateMissing();
+        }
+      }
+    };
+
+    const observer = new MutationObserver(() => {
+      if (!cancelled) translateMissing();
+    });
+    translateMissing();
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [activeLanguage, activeTab]);
 
   // ==========================================
   // SUBSCRIPTION & PLAN STATES & HANDLERS
@@ -5104,6 +5267,28 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#F4F8F4] flex text-[#26352D] font-sans antialiased selection:bg-[var(--color-accent)] selection:text-[#26352D]">
+      {paymentSuccessPlan && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0C4B32]/60 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="bg-white rounded-3xl shadow-2xl border border-[#DCE6DE] p-10 max-w-md w-[90%] text-center animate-in zoom-in-95 duration-300">
+            <div className="mx-auto mb-5 w-20 h-20 rounded-full bg-[#EAF3EC] flex items-center justify-center animate-bounce">
+              <CheckCircle2 className="w-12 h-12 text-[#278449]" />
+            </div>
+            <h2 className="text-2xl font-extrabold text-[#0C4B32]">Payment Successful!</h2>
+            <p className="text-sm text-[#55685D] mt-2">
+              <span className="font-semibold text-[#0C4B32]">{paymentSuccessPlan}</span> is now active on your farm.
+            </p>
+            <p className="text-xs text-[#73847A] mt-3">Loading your dashboard...</p>
+            <button
+              type="button"
+              onClick={() => setPaymentSuccessPlan(null)}
+              className="mt-6 px-6 py-2.5 rounded-xl bg-[#0C4B32] text-white text-sm font-semibold hover:bg-[#093A27] transition-colors cursor-pointer"
+            >
+              Continue to Dashboard
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -6218,7 +6403,11 @@ export default function DashboardPage() {
                     <h2 className="text-lg font-bold text-[#26352D]">{t.crop_planning_title}</h2>
                     <p className="text-xs text-[#55685D] mt-0.5">
                       {isAllFarms
-                        ? `Overview of all ${activeCrops.length} active crops across registered holdings.`
+                        ? activeLanguage === "hi"
+                          ? `पंजीकृत खेतों में सभी ${activeCrops.length} सक्रिय फसलों का अवलोकन।`
+                          : activeLanguage === "pa"
+                          ? `ਰਜਿਸਟਰਡ ਖੇਤਾਂ ਵਿੱਚ ਸਾਰੀਆਂ ${activeCrops.length} ਸਰਗਰਮ ਫਸਲਾਂ ਦੀ ਝਲਕ।`
+                          : `Overview of all ${activeCrops.length} active crops across registered holdings.`
                         : `Managing ${activeCrops.length} active crops cultivated at ${currentFarm.name}.`}
                     </p>
                   </div>
@@ -6309,7 +6498,13 @@ export default function DashboardPage() {
                           </p>
                         </div>
                         <div className="text-left sm:text-right">
-                          <div className="text-xs text-[#55685D]">Growth Progress</div>
+                          <div className="text-xs text-[#55685D]">
+                            {activeLanguage === "hi"
+                              ? "विकास प्रगति"
+                              : activeLanguage === "pa"
+                              ? "ਵਿਕਾਸ ਪ੍ਰਗਤੀ"
+                              : "Growth Progress"}
+                          </div>
                           <div className="text-xl font-bold text-[#0C4B32]">
                             Day {inspectedCrop.currentDay} <span className="text-xs font-normal text-[#55685D]">of {inspectedCrop.totalDays}</span>
                           </div>
@@ -6321,10 +6516,19 @@ export default function DashboardPage() {
                       <div>
                         <div className="flex items-center justify-between mb-4">
                           <div className="text-xs font-semibold text-[#26352D]">
-                            Crop Growth Stage Timeline
+                            {activeLanguage === "hi"
+                              ? "फसल विकास चरण समयरेखा"
+                              : activeLanguage === "pa"
+                              ? "ਫਸਲ ਵਿਕਾਸ ਪੜਾਅ ਸਮਾਂ-ਰੇਖਾ"
+                              : "Crop Growth Stage Timeline"}
                           </div>
                           <span className="text-xs text-[#55685D]">
-                            Current Status: <strong className="text-[#0C4B32]">{inspectedCrop.health}</strong>
+                            {activeLanguage === "hi"
+                              ? "वर्तमान स्थिति:"
+                              : activeLanguage === "pa"
+                              ? "ਮੌਜੂਦਾ ਸਥਿਤੀ:"
+                              : "Current Status:"}{" "}
+                            <strong className="text-[#0C4B32]">{inspectedCrop.health}</strong>
                           </span>
                         </div>
 
@@ -6371,9 +6575,21 @@ export default function DashboardPage() {
                               t.variety?.toLowerCase() === inspectedCrop.variety.toLowerCase()
                           ) || activeCropTemplates[0];
 
-                        const dosList =
-                          matchingTemplate?.dos && matchingTemplate.dos.length > 0
-                            ? matchingTemplate.dos
+                        const defaultDos =
+                          activeLanguage === "hi"
+                            ? [
+                                "बुवाई से पहले अनुशंसित फफूंदनाशी से प्रमाणित बीज उपचार करें",
+                                "कतार से कतार की उचित दूरी और गहराई बनाए रखें",
+                                "मृदा परीक्षण की सिफारिशों के आधार पर संतुलित उर्वरक डालें",
+                                "महत्वपूर्ण विकास चरणों में समय पर सिंचाई सुनिश्चित करें",
+                              ]
+                            : activeLanguage === "pa"
+                            ? [
+                                "ਬਿਜਾਈ ਤੋਂ ਪਹਿਲਾਂ ਸਿਫਾਰਸ਼ ਕੀਤੀ ਫੰਗੀਸਾਈਡ ਨਾਲ ਪ੍ਰਮਾਣਿਤ ਬੀਜ ਸੋਧ ਕਰੋ",
+                                "ਕਤਾਰ ਤੋਂ ਕਤਾਰ ਦੀ ਸਹੀ ਦੂਰੀ ਅਤੇ ਡੂੰਘਾਈ ਬਣਾਈ ਰੱਖੋ",
+                                "ਮਿੱਟੀ ਪਰਖ ਦੀਆਂ ਸਿਫਾਰਸ਼ਾਂ ਅਨੁਸਾਰ ਸੰਤੁਲਿਤ ਖਾਦਾਂ ਪਾਓ",
+                                "ਮਹੱਤਵਪੂਰਨ ਵਿਕਾਸ ਪੜਾਵਾਂ ਤੇ ਸਮੇਂ ਸਿਰ ਸਿੰਚਾਈ ਯਕੀਨੀ ਬਣਾਓ",
+                              ]
                             : [
                                 "Perform certified seed treatment with recommended fungicide before sowing",
                                 "Maintain optimal row-to-row spacing and depth",
@@ -6381,9 +6597,21 @@ export default function DashboardPage() {
                                 "Ensure timely irrigation at critical growth stages",
                               ];
 
-                        const dontsList =
-                          matchingTemplate?.donts && matchingTemplate.donts.length > 0
-                            ? matchingTemplate.donts
+                        const defaultDonts =
+                          activeLanguage === "hi"
+                            ? [
+                                "जड़ क्षेत्र में पानी जमा न होने दें या नमी स्थिर न रहने दें",
+                                "अत्यधिक या असंतुलित नाइट्रोजन टॉप-ड्रेसिंग से बचें",
+                                "दोपहर की तेज धूप या तेज हवा में रासायनिक कीटनाशकों का छिड़काव न करें",
+                                "खरपतवार नियंत्रण के महत्वपूर्ण समय के बाद निराई में देरी न करें",
+                              ]
+                            : activeLanguage === "pa"
+                            ? [
+                                "ਜੜ੍ਹਾਂ ਦੇ ਖੇਤਰ ਵਿੱਚ ਪਾਣੀ ਖੜ੍ਹਾ ਨਾ ਹੋਣ ਦਿਓ",
+                                "ਬਹੁਤ ਜ਼ਿਆਦਾ ਜਾਂ ਅਸੰਤੁਲਿਤ ਨਾਈਟ੍ਰੋਜਨ ਖਾਦ ਪਾਉਣ ਤੋਂ ਬਚੋ",
+                                "ਦੁਪਹਿਰ ਦੀ ਤੇਜ਼ ਧੁੱਪ ਜਾਂ ਤੇਜ਼ ਹਵਾ ਵਿੱਚ ਕੀਟਨਾਸ਼ਕਾਂ ਦਾ ਛਿੜਕਾਅ ਨਾ ਕਰੋ",
+                                "ਨਦੀਨਾਂ ਦੀ ਰੋਕਥਾਮ ਦੇ ਮਹੱਤਵਪੂਰਨ ਸਮੇਂ ਤੋਂ ਬਾਅਦ ਗੋਡੀ ਵਿੱਚ ਦੇਰੀ ਨਾ ਕਰੋ",
+                              ]
                             : [
                                 "Do not allow standing water or moisture stagnation in the root zone",
                                 "Avoid excessive or uncalibrated nitrogen top-dressing",
@@ -6391,16 +6619,37 @@ export default function DashboardPage() {
                                 "Avoid delayed weeding beyond the critical crop-weed competition window",
                               ];
 
+                        const dosList =
+                          activeLanguage === "en" && matchingTemplate?.dos && matchingTemplate.dos.length > 0
+                            ? matchingTemplate.dos
+                            : defaultDos;
+
+                        const dontsList =
+                          activeLanguage === "en" && matchingTemplate?.donts && matchingTemplate.donts.length > 0
+                            ? matchingTemplate.donts
+                            : defaultDonts;
+
                         return (
                           <div className="pt-5 border-t border-[#E5ECE7] space-y-3">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                               <div className="text-xs font-bold text-[#26352D] flex items-center gap-1.5">
                                 <Sprout className="w-4 h-4 text-[#0C4B32]" />
-                                <span>Recommended Practices: Do&apos;s &amp; Don&apos;ts for {inspectedCrop.name}</span>
+                                <span>
+                                  {activeLanguage === "hi"
+                                    ? `अनुशंसित अभ्यास: ${inspectedCrop.name} के लिए क्या करें और क्या न करें`
+                                    : activeLanguage === "pa"
+                                    ? `ਸਿਫਾਰਸ਼ ਕੀਤੇ ਅਭਿਆਸ: ${inspectedCrop.name} ਲਈ ਕੀ ਕਰੋ ਅਤੇ ਕੀ ਨਾ ਕਰੋ`
+                                    : `Recommended Practices: Do's & Don'ts for ${inspectedCrop.name}`}
+                                </span>
                               </div>
                               {matchingTemplate && (
                                 <span className="text-[11px] text-[#55685D] bg-[#F4F8F4] px-2 py-0.5 rounded-md border border-[#DCE6DE]">
-                                  Synced with Template: {matchingTemplate.cropName || matchingTemplate.name}
+                                  {activeLanguage === "hi"
+                                    ? "टेम्पलेट से सिंक:"
+                                    : activeLanguage === "pa"
+                                    ? "ਟੈਮਪਲੇਟ ਨਾਲ ਸਿੰਕ:"
+                                    : "Synced with Template:"}{" "}
+                                  {matchingTemplate.cropName || matchingTemplate.name}
                                 </span>
                               )}
                             </div>
@@ -6411,7 +6660,13 @@ export default function DashboardPage() {
                                 <div className="flex items-center justify-between pb-2 border-b border-emerald-200/80">
                                   <span className="font-bold text-emerald-950 flex items-center gap-1.5 text-xs">
                                     <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                                    <span>Recommended Do&apos;s (What to do)</span>
+                                    <span>
+                                      {activeLanguage === "hi"
+                                        ? "अनुशंसित (क्या करें)"
+                                        : activeLanguage === "pa"
+                                        ? "ਸਿਫਾਰਸ਼ (ਕੀ ਕਰੋ)"
+                                        : "Recommended Do's (What to do)"}
+                                    </span>
                                   </span>
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-800">
                                     {dosList.length} Practices
@@ -6434,7 +6689,13 @@ export default function DashboardPage() {
                                 <div className="flex items-center justify-between pb-2 border-b border-red-200/80">
                                   <span className="font-bold text-red-950 flex items-center gap-1.5 text-xs">
                                     <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
-                                    <span>Things to Avoid (Don&apos;ts)</span>
+                                    <span>
+                                      {activeLanguage === "hi"
+                                        ? "सावधानियां (क्या न करें)"
+                                        : activeLanguage === "pa"
+                                        ? "ਸਾਵਧਾਨੀਆਂ (ਕੀ ਨਾ ਕਰੋ)"
+                                        : "Things to Avoid (Don'ts)"}
+                                    </span>
                                   </span>
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100/80 text-red-800">
                                     {dontsList.length} Points
@@ -6465,9 +6726,20 @@ export default function DashboardPage() {
                     <div>
                       <h3 className="text-sm font-bold text-[#26352D] flex items-center gap-2">
                         <Sprout className="w-4 h-4 text-[#0C4B32]" />
-                        <span>Agronomy Crop Templates</span>
+                        <span>
+                          {activeLanguage === "hi"
+                            ? "कृषि विज्ञान फसल टेम्पलेट्स"
+                            : activeLanguage === "pa"
+                            ? "ਖੇਤੀਬਾੜੀ ਫਸਲ ਟੈਮਪਲੇਟ"
+                            : "Agronomy Crop Templates"}
+                        </span>
                         <span className="text-[11px] font-semibold bg-[#E7F3EB] text-[#0C4B32] px-2 py-0.5 rounded-full">
-                          {activeCropTemplates.length} Available
+                          {activeCropTemplates.length}{" "}
+                          {activeLanguage === "hi"
+                            ? "उपलब्ध"
+                            : activeLanguage === "pa"
+                            ? "ਉਪਲਬਧ"
+                            : "Available"}
                         </span>
                       </h3>
                       <p className="text-xs text-[#55685D] mt-0.5">
@@ -6484,7 +6756,13 @@ export default function DashboardPage() {
                       className="px-3 py-1.5 rounded-xl bg-[#E7F3EB] text-[#0C4B32] border border-[#C6E2D0] hover:bg-[#D4EBDC] transition-colors text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Plant from Template</span>
+                      <span>
+                        {activeLanguage === "hi"
+                          ? "टेम्पलेट से लगाएं"
+                          : activeLanguage === "pa"
+                          ? "ਟੈਮਪਲੇਟ ਤੋਂ ਲਗਾਓ"
+                          : "Plant from Template"}
+                      </span>
                     </button>
                   </div>
 
@@ -6509,7 +6787,12 @@ export default function DashboardPage() {
                                   {tmpl.cropName || tmpl.name}
                                 </h4>
                                 <span className="text-[11px] text-[#55685D] block">
-                                  Variety: <strong className="text-[#0C4B32]">{tmpl.variety || tmpl.varieties?.[0]}</strong>
+                                  {activeLanguage === "hi"
+                                    ? "किस्म:"
+                                    : activeLanguage === "pa"
+                                    ? "ਕਿਸਮ:"
+                                    : "Variety:"}{" "}
+                                  <strong className="text-[#0C4B32]">{tmpl.variety || tmpl.varieties?.[0]}</strong>
                                 </span>
                               </div>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E7F3EB] text-[#0C4B32] border border-[#C6E2D0] shrink-0">
@@ -6519,27 +6802,54 @@ export default function DashboardPage() {
 
                             <div className="grid grid-cols-2 gap-2 text-[11px] text-[#55685D] bg-[#F4F8F4] p-2 rounded-lg border border-[#DCE6DE]/60">
                               <div>
-                                <span className="text-[10px] text-[#889B90] block">Duration</span>
+                                <span className="text-[10px] text-[#889B90] block">
+                                  {activeLanguage === "hi"
+                                    ? "अवधि"
+                                    : activeLanguage === "pa"
+                                    ? "ਮਿਆਦ"
+                                    : "Duration"}
+                                </span>
                                 <span className="font-semibold text-[#26352D]">{tmpl.duration || `${tmpl.durationDays} Days`}</span>
                               </div>
                               <div>
-                                <span className="text-[10px] text-[#889B90] block">Target Yield</span>
+                                <span className="text-[10px] text-[#889B90] block">
+                                  {activeLanguage === "hi"
+                                    ? "लक्षित उपज"
+                                    : activeLanguage === "pa"
+                                    ? "ਟੀਚਾ ਝਾੜ"
+                                    : "Target Yield"}
+                                </span>
                                 <span className="font-semibold text-[#26352D]">{tmpl.targetYieldQuintals || "Standard"}</span>
                               </div>
                             </div>
 
                             <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
                               <span className="px-2 py-0.5 rounded-md bg-white border border-[#DCE6DE] text-[#55685D]">
-                                {tmpl.growthTimeline?.length || 0} Stages
+                                {tmpl.growthTimeline?.length || 0}{" "}
+                                {activeLanguage === "hi"
+                                  ? "चरण"
+                                  : activeLanguage === "pa"
+                                  ? "ਪੜਾਅ"
+                                  : "Stages"}
                               </span>
                               {tmpl.dos && tmpl.dos.length > 0 && (
                                 <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                  {tmpl.dos.length} Do&apos;s
+                                  {tmpl.dos.length}{" "}
+                                  {activeLanguage === "hi"
+                                    ? "क्या करें"
+                                    : activeLanguage === "pa"
+                                    ? "ਕੀ ਕਰੋ"
+                                    : "Do's"}
                                 </span>
                               )}
                               {tmpl.donts && tmpl.donts.length > 0 && (
                                 <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-800 border border-red-200">
-                                  {tmpl.donts.length} Don&apos;ts
+                                  {tmpl.donts.length}{" "}
+                                  {activeLanguage === "hi"
+                                    ? "क्या न करें"
+                                    : activeLanguage === "pa"
+                                    ? "ਕੀ ਨਾ ਕਰੋ"
+                                    : "Don'ts"}
                                 </span>
                               )}
                             </div>
@@ -6552,7 +6862,13 @@ export default function DashboardPage() {
                               className="text-[11px] font-semibold text-[#0C4B32] hover:underline cursor-pointer inline-flex items-center gap-1"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              <span>View Protocol</span>
+                              <span>
+                                {activeLanguage === "hi"
+                                  ? "प्रोटोकॉल देखें"
+                                  : activeLanguage === "pa"
+                                  ? "ਪ੍ਰੋਟੋਕੋਲ ਦੇਖੋ"
+                                  : "View Protocol"}
+                              </span>
                             </button>
 
                             <button
@@ -6574,7 +6890,13 @@ export default function DashboardPage() {
                               className="px-2.5 py-1 rounded-lg bg-[#0C4B32] text-white text-[11px] font-medium hover:bg-[#093826] transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
                             >
                               <Plus className="w-3 h-3" />
-                              <span>Add to Farm</span>
+                              <span>
+                                {activeLanguage === "hi"
+                                  ? "खेत में जोड़ें"
+                                  : activeLanguage === "pa"
+                                  ? "ਖੇਤ ਵਿੱਚ ਸ਼ਾਮਲ ਕਰੋ"
+                                  : "Add to Farm"}
+                              </span>
                             </button>
                           </div>
                         </div>
@@ -11320,12 +11642,17 @@ export default function DashboardPage() {
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-[#26352D]">Toll-Free Helpline</h4>
-                        <span className="text-sm font-mono font-bold text-[#0C4B32] block mt-0.5">1800-KHETIVO</span>
+                        <a
+                          href="tel:+918923380548"
+                          className="text-sm font-mono font-bold text-[#0C4B32] hover:underline block mt-0.5"
+                        >
+                          +918923380548
+                        </a>
                         <span className="text-[11px] text-[#55685D] block">Daily 6:00 AM – 10:00 PM</span>
                       </div>
                     </div>
                     <a
-                      href="tel:18005438486"
+                      href="tel:+918923380548"
                       className="w-full py-1.5 text-xs font-medium rounded-lg bg-[#F4F8F4] hover:bg-[#E7F3EB] text-[#0C4B32] text-center border border-[#DCE6DE] transition-colors"
                     >
                       Call Helpline
@@ -11340,12 +11667,19 @@ export default function DashboardPage() {
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-[#26352D]">WhatsApp Crop Desk</h4>
-                        <span className="text-xs font-medium text-[#26352D] block mt-0.5">Photo Pest Diagnosis</span>
-                        <span className="text-[11px] text-[#55685D] block">Dr. Harpreet Singh (PAU)</span>
+                        <a
+                          href="https://wa.me/918923380548?text=Hello%20Khetivo%20Team%2C%20I%20need%20help%20with%20my%20farm."
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-mono font-bold text-[#0C4B32] hover:underline block mt-0.5"
+                        >
+                          +918923380548
+                        </a>
+                        <span className="text-[11px] text-[#55685D] block">Photo Pest Diagnosis • Dr. Harpreet Singh (PAU)</span>
                       </div>
                     </div>
                     <a
-                      href="https://wa.me/919876543210"
+                      href="https://wa.me/918923380548?text=Hello%20Khetivo%20Team%2C%20I%20need%20help%20with%20my%20farm."
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full py-1.5 text-xs font-medium rounded-lg bg-[#E7F3EB] hover:bg-[#d6ecdd] text-[#0C4B32] text-center border border-[#C6E2D0] transition-colors"
@@ -11354,26 +11688,6 @@ export default function DashboardPage() {
                     </a>
                   </div>
 
-                  {/* On-Site Visit */}
-                  <div className="p-4 rounded-2xl bg-white border border-[#E5ECE7] shadow-xs flex flex-col justify-between space-y-3">
-                    <div className="flex items-start gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-[#F4F8F4] text-[#55685D] flex items-center justify-center shrink-0">
-                        <MapPin className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-[#26352D]">Extension Field Visit</h4>
-                        <span className="text-xs font-medium text-[#26352D] block mt-0.5">Soil & Drone Tests</span>
-                        <span className="text-[11px] text-[#55685D] block">Turnaround within 48h</span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleOpenNewTicketModal}
-                      className="w-full py-1.5 text-xs font-medium rounded-lg bg-[#F4F8F4] hover:bg-[#E5ECE7] text-[#26352D] text-center border border-[#DCE6DE] transition-colors cursor-pointer"
-                    >
-                      Request Visit
-                    </button>
-                  </div>
                 </div>
 
                 {/* Main Content Two-Column Grid */}
@@ -16206,5 +16520,4 @@ export default function DashboardPage() {
     </div>
   );
 }
-
 

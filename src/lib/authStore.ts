@@ -4,6 +4,8 @@
  * and ensures OTP is only for sign-up (never for sign-in).
  */
 
+import { ID } from "appwrite";
+import { account } from "./appwrite";
 import { getClientAccount } from "./appwriteConfig";
 
 export interface RegisteredUser {
@@ -137,30 +139,19 @@ export async function sendRealOtpApi(phone: string): Promise<{
   }
 
   try {
-    const res = await fetch("/api/auth/send-otp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: clean }),
-    });
-
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      return {
-        success: false,
-        alreadyVerified: data.code === "ALREADY_VERIFIED",
-        message: data.message || "Failed to send verification code. Please try again.",
-      };
+    const token = await account.createPhoneToken(ID.unique(), `+91${clean}`);
+    if (typeof window !== "undefined" && token?.userId) {
+      sessionStorage.setItem(`khetivo_appwrite_otp_uid_${clean}`, token.userId);
     }
 
     return {
       success: true,
-      message: data.message || `Verification code dispatched to +91 ${clean}`,
-      devOtp: data.devOtp,
+      message: `Appwrite verification code dispatched to +91 ${clean}`,
     };
   } catch (err: any) {
     return {
       success: false,
-      message: "Network error sending OTP. Please check your connection.",
+      message: err?.message || "Failed to send Appwrite OTP. Please check your connection.",
     };
   }
 }
@@ -190,45 +181,41 @@ export async function verifyRealOtpApi(
   }
 
   try {
-    const res = await fetch("/api/auth/verify-otp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        phone: clean,
-        code,
-        name: userInfo?.name,
-        email: userInfo?.email,
-        password: userInfo?.password,
-      }),
-    });
+    const otpUserId =
+      typeof window !== "undefined"
+        ? sessionStorage.getItem(`khetivo_appwrite_otp_uid_${clean}`)
+        : null;
 
-    const data = await res.json();
-    if (!res.ok || !data.success) {
+    if (!otpUserId) {
       return {
         success: false,
-        alreadyVerified: data.code === "ALREADY_VERIFIED" || data.code === "ALREADY_REGISTERED",
-        message: data.message || "Verification failed. Please check the 6-digit code.",
+        message: "OTP session expired. Please request a new OTP.",
       };
     }
 
-    // Persist verified user in client storage
+    await account.createSession(otpUserId, code.trim());
+
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem(`khetivo_appwrite_otp_uid_${clean}`);
+    }
+
     const saved = saveRegisteredUser({
-      name: userInfo?.name || data.user?.name || "Khetivo Farmer",
+      name: userInfo?.name || "Khetivo Farmer",
       phone: clean,
-      email: userInfo?.email || data.user?.email || `${clean}@khetivo.farm`,
+      email: userInfo?.email || `${clean}@khetivo.farm`,
       provider: "phone",
-      userId: data.user?.id,
+      userId: otpUserId,
     });
 
     return {
       success: true,
-      message: data.message || "Mobile phone verified successfully!",
+      message: "Mobile phone verified via Appwrite OTP!",
       user: saved,
     };
   } catch (err: any) {
     return {
       success: false,
-      message: "Network error verifying OTP. Please try again.",
+      message: err?.message || "Invalid or expired Appwrite OTP. Please check the 6-digit code.",
     };
   }
 }
