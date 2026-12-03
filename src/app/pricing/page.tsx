@@ -445,25 +445,65 @@ export default function PricingPage() {
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
+      </header>
 
-        {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-b border-[var(--color-border)] px-4 py-4 space-y-3 text-sm font-medium">
-            <Link href="/#about" onClick={() => setMobileMenuOpen(false)} className="block py-1.5 text-[var(--color-text)]">
-              About Us
-            </Link>
-            <Link href="/#features" onClick={() => setMobileMenuOpen(false)} className="block py-1.5 text-[var(--color-text)]">
-              Farmer OS Features
-            </Link>
-            <Link href="/#solutions" onClick={() => setMobileMenuOpen(false)} className="block py-1.5 text-[var(--color-text)]">
-              Smart Solutions
-            </Link>
-            <Link href="/#how-it-works" onClick={() => setMobileMenuOpen(false)} className="block py-1.5 text-[var(--color-text)]">
-              How It Works
-            </Link>
-            <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block py-1.5 text-[#0C4B32] font-bold">
-              Pricing
-            </Link>
-            <div className="pt-2 flex flex-col gap-2 border-t border-[#E5ECE7]">
+        {/* Mobile Sidebar Drawer */}
+        <div
+          className={`lg:hidden fixed inset-0 z-50 transition-opacity duration-300 ease-in-out ${
+            mobileMenuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          }`}
+        >
+          {/* Backdrop */}
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+          />
+
+          {/* Sidebar Panel */}
+          <aside
+            className={`absolute top-0 right-0 h-full w-full bg-white shadow-2xl flex flex-col justify-between p-6 transition-transform duration-300 ease-in-out ${
+              mobileMenuOpen ? "translate-x-0" : "translate-x-full"
+            }`}
+          >
+            <div className="space-y-6">
+              <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
+                <Image
+                  src="/logo-khetivo-cropped.png"
+                  alt="Khetivo"
+                  width={130}
+                  height={38}
+                  className="h-8 w-auto object-contain"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-2 rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[#F4F8F4] transition-colors cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <nav className="space-y-1 text-sm font-medium">
+                <Link href="/#about" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-xl text-[var(--color-text)] hover:bg-[#F4F8F4] transition-colors">
+                  About Us
+                </Link>
+                <Link href="/#features" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-xl text-[var(--color-text)] hover:bg-[#F4F8F4] transition-colors">
+                  Farmer OS Features
+                </Link>
+                <Link href="/#solutions" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-xl text-[var(--color-text)] hover:bg-[#F4F8F4] transition-colors">
+                  Smart Solutions
+                </Link>
+                <Link href="/#how-it-works" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-xl text-[var(--color-text)] hover:bg-[#F4F8F4] transition-colors">
+                  How It Works
+                </Link>
+                <Link href="/pricing" onClick={() => setMobileMenuOpen(false)} className="block py-2.5 px-3 rounded-xl text-[#0C4B32] font-bold bg-[#F4F8F4]">
+                  Pricing
+                </Link>
+              </nav>
+            </div>
+
+            <div className="pt-4 flex flex-col gap-2.5 border-t border-[#E5ECE7]">
               <Link
                 href="/#contact"
                 onClick={() => setMobileMenuOpen(false)}
@@ -488,15 +528,14 @@ export default function PricingPage() {
                     setAuthError("");
                     setAuthModalOpen(true);
                   }}
-                  className="px-3.5 py-2.5 rounded-xl bg-[#E7F3EB] text-[#0C4B32] border border-[#C6E2D0] text-xs font-semibold text-center"
+                  className="px-3.5 py-2.5 rounded-xl bg-[#E7F3EB] text-[#0C4B32] border border-[#C6E2D0] text-xs font-semibold text-center cursor-pointer"
                 >
                   Login
                 </button>
               )}
             </div>
-          </div>
-        )}
-      </header>
+          </aside>
+        </div>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-16">
         {/* Header */}
@@ -707,11 +746,11 @@ export default function PricingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 pb-12 border-b border-white/15">
             <div className="lg:col-span-2 space-y-4">
               <Image
-                src="/logo-2-khetivo.png"
+                src="/logo-khetivo-white.png"
                 alt="Khetivo"
                 width={200}
                 height={60}
-                className="h-12 w-auto object-contain brightness-0 invert"
+                className="h-12 w-auto object-contain"
               />
               <p className="text-white/80 max-w-sm leading-relaxed text-xs">
                 Khetivo is India&apos;s premier Precision Agriculture Operating System, connecting IoT sensors, satellite NDVI scans, and AI pathology diagnostics to empower farmers toward higher yields and sustainable prosperity.
@@ -739,7 +778,6 @@ export default function PricingPage() {
                 <li><Link href="/pricing" className="hover:text-white transition-colors">Pricing</Link></li>
                 <li><Link href="/#testimonials" className="hover:text-white transition-colors">Farmer Testimonials</Link></li>
                 <li><Link href="/#how-it-works" className="hover:text-white transition-colors">How It Works</Link></li>
-                <li><Link href="/admin" className="hover:text-white transition-colors">Admin Portal</Link></li>
                 <li><Link href="/dashboard" className="hover:text-white transition-colors">Farmer Dashboard</Link></li>
               </ul>
             </div>
@@ -747,18 +785,18 @@ export default function PricingPage() {
             <div className="space-y-3">
               <div className="font-bold text-white text-xs uppercase tracking-wider">Active States</div>
               <ul className="space-y-1.5 text-white/80 text-[11px]">
-                <li>Punjab (Ludhiana, Moga, Bathinda)</li>
-                <li>Haryana (Karnal, Sirsa, Hisar)</li>
-                <li>Rajasthan (Sri Ganganagar, Kota)</li>
-                <li>Madhya Pradesh (Hoshangabad, Ujjain)</li>
-                <li>Maharashtra (Jalgaon, Nashik)</li>
+                <li>Uttarakhand</li>
+                <li>Punjab</li>
+                <li>Haryana (Karnal, Sirsa, Hisar, Sonipat, Kurukshetra)</li>
+                <li>Himachal Pradesh</li>
+                <li>Jammu &amp; Kashmir</li>
               </ul>
             </div>
           </div>
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-white/70 text-[11px]">
             <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-              <span>© 2026 Khetivo Technologies Pvt. Ltd. All rights reserved.</span>
+              <span>© 2026 Altifrost Pvt. Ltd. All rights reserved</span>
               <span className="hidden sm:inline text-white/40" aria-hidden="true">•</span>
               <span>
                 Design &amp; Developed By{" "}

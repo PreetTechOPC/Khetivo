@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { GateLoader } from "@/components/GateLoader";
 import {
   Sprout,
   Wheat,
@@ -716,6 +717,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text)] flex flex-col selection:bg-[#C6E2D0] selection:text-[#0C4B32]">
+      <GateLoader />
       {/* ========================================================================= */}
       {/* 1. TOP ANNOUNCEMENT BANNER                                                */}
       {/* ========================================================================= */}
@@ -808,39 +810,85 @@ export default function Home() {
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
+      </header>
 
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden bg-[var(--color-background)] border-b border-[var(--color-border)] px-4 pt-3 pb-6 space-y-3.5 animate-in slide-in-from-top-2">
-            <a
-              href="#about"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-sm font-semibold text-[var(--color-text)] py-1.5"
-            >
-              About Us
-            </a>
-            <a
-              href="#features"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-sm font-semibold text-[var(--color-text)] py-1.5"
-            >
-              Farmer OS Features
-            </a>
-            <a
-              href="#solutions"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-sm font-semibold text-[var(--color-text)] py-1.5"
-            >
-              Smart Solutions
-            </a>
-            <a
-              href="#how-it-works"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-sm font-semibold text-[var(--color-text)] py-1.5"
-            >
-              How It Works
-            </a>
-            <div className="pt-3 border-t border-[var(--color-border)] space-y-2">
+        {/* Mobile Sidebar Drawer */}
+        <div
+          className={`lg:hidden fixed inset-0 z-50 transition-opacity duration-300 ease-in-out ${
+            mobileMenuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          }`}
+        >
+          {/* Backdrop */}
+          <div
+            onClick={() => setMobileMenuOpen(false)}
+            className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+          />
+
+          {/* Sidebar Panel */}
+          <aside
+            className={`absolute top-0 right-0 h-full w-full bg-white shadow-2xl flex flex-col justify-between p-6 transition-transform duration-300 ease-in-out ${
+              mobileMenuOpen ? "translate-x-0" : "translate-x-full"
+            }`}
+          >
+            <div className="space-y-6">
+              <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border)]">
+                <Image
+                  src="/logo-khetivo-cropped.png"
+                  alt="Khetivo"
+                  width={130}
+                  height={38}
+                  className="h-8 w-auto object-contain"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-2 rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[#F4F8F4] transition-colors cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <nav className="space-y-1">
+                <a
+                  href="#about"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-sm font-semibold text-[var(--color-text)] py-2.5 px-3 rounded-xl hover:bg-[#F4F8F4] transition-colors"
+                >
+                  About Us
+                </a>
+                <a
+                  href="#features"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-sm font-semibold text-[var(--color-text)] py-2.5 px-3 rounded-xl hover:bg-[#F4F8F4] transition-colors"
+                >
+                  Farmer OS Features
+                </a>
+                <a
+                  href="#solutions"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-sm font-semibold text-[var(--color-text)] py-2.5 px-3 rounded-xl hover:bg-[#F4F8F4] transition-colors"
+                >
+                  Smart Solutions
+                </a>
+                <a
+                  href="#how-it-works"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-sm font-semibold text-[var(--color-text)] py-2.5 px-3 rounded-xl hover:bg-[#F4F8F4] transition-colors"
+                >
+                  How It Works
+                </a>
+                <a
+                  href="/pricing"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-sm font-semibold text-[var(--color-text)] py-2.5 px-3 rounded-xl hover:bg-[#F4F8F4] transition-colors"
+                >
+                  Pricing
+                </a>
+              </nav>
+            </div>
+
+            <div className="pt-4 border-t border-[var(--color-border)] space-y-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -863,9 +911,8 @@ export default function Home() {
                 {isLoggedIn ? "Open Farmer Dashboard →" : "Login to Account →"}
               </button>
             </div>
-          </div>
-        )}
-      </header>
+          </aside>
+        </div>
 
       {/* ========================================================================= */}
       {/* 3. HERO SECTION                                                           */}
@@ -887,7 +934,7 @@ export default function Home() {
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-[#0C4B32]" />
                 </span>
                 <span className="text-xs font-semibold text-[#0C4B32]">
-                  Next-Gen Indian Agriculture & Farm OS
+                  Indian Agriculture &amp; Farm OS
                 </span>
                 <span className="text-xs text-[#64748B] hidden sm:inline">• 45,000+ Active Acres</span>
               </div>
@@ -1007,7 +1054,6 @@ export default function Home() {
                       </div>
                       <div className="min-w-0">
                         <div className="text-[11px] font-bold text-[#26352D] leading-tight">Farmer Dashboard</div>
-                        <div className="text-[9px] text-[#278449] font-semibold">Appwrite Cloud Connected</div>
                       </div>
                     </div>
                     <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-200" />
@@ -1950,7 +1996,10 @@ export default function Home() {
               </p>
 
               <div className="space-y-4 pt-2 text-xs">
-                <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#E5ECE7]">
+                <a
+                  href="tel:+918923380548"
+                  className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#E5ECE7] hover:border-[#0C4B32]/40 hover:shadow-sm transition-all cursor-pointer"
+                >
                   <div className="p-2.5 rounded-xl bg-[#E7F3EB] text-[#0C4B32] shrink-0">
                     <PhoneCall className="w-5 h-5 text-[#0C4B32]" />
                   </div>
@@ -1959,9 +2008,14 @@ export default function Home() {
                     <div className="text-xs font-mono font-bold text-[#0C4B32] mt-0.5">+918923380548</div>
                     <div className="text-[11px] text-[#889B90] mt-0.5">Monday to Saturday: 9:00 AM – 5:30 PM</div>
                   </div>
-                </div>
+                </a>
 
-                <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#E5ECE7]">
+                <a
+                  href="https://wa.me/918923380548?text=Hi%20Khetivo%20Team%2C%20I%20need%20agronomy%20support%20for%20my%20farm."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#E5ECE7] hover:border-[#0C4B32]/40 hover:shadow-sm transition-all cursor-pointer"
+                >
                   <div className="p-2.5 rounded-xl bg-[#E7F3EB] text-[#0C4B32] shrink-0">
                     <MessageSquare className="w-5 h-5 text-[#0C4B32]" />
                   </div>
@@ -1970,7 +2024,7 @@ export default function Home() {
                     <div className="text-xs font-mono font-bold text-[#0C4B32] mt-0.5">+91 8923380548</div>
                     <div className="text-[11px] text-[#889B90] mt-0.5">Instant leaf photo analysis &amp; mandi alerts</div>
                   </div>
-                </div>
+                </a>
               </div>
             </div>
 
@@ -2077,11 +2131,11 @@ export default function Home() {
             {/* Col 1: Brand Info */}
             <div className="lg:col-span-2 space-y-4">
               <Image
-                src="/logo-2-khetivo.png"
+                src="/logo-khetivo-white.png"
                 alt="Khetivo"
                 width={200}
                 height={60}
-                className="h-12 w-auto object-contain brightness-0 invert"
+                className="h-12 w-auto object-contain"
               />
               <p className="text-white/80 max-w-sm leading-relaxed text-xs">
                 Khetivo is India&apos;s premier Precision Agriculture Operating System, connecting IoT sensors, satellite NDVI scans, and AI pathology diagnostics to empower farmers toward higher yields and sustainable prosperity.
@@ -2115,7 +2169,6 @@ export default function Home() {
                 <li><a href="#team" className="hover:text-white transition-colors">Agronomy &amp; Science Team</a></li>
                 <li><a href="#testimonials" className="hover:text-white transition-colors">Farmer Testimonials</a></li>
                 <li><a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a></li>
-                <li><Link href="/admin" className="hover:text-white transition-colors">Admin Portal</Link></li>
                 <li><Link href="/dashboard" className="hover:text-white transition-colors">Farmer Dashboard</Link></li>
               </ul>
             </div>
@@ -2126,18 +2179,18 @@ export default function Home() {
                 Active States
               </div>
               <ul className="space-y-1.5 text-white/80 text-[11px]">
-                <li>Punjab (Ludhiana, Moga, Bathinda)</li>
-                <li>Haryana (Karnal, Sirsa, Hisar)</li>
-                <li>Rajasthan (Sri Ganganagar, Kota)</li>
-                <li>Madhya Pradesh (Hoshangabad, Ujjain)</li>
-                <li>Maharashtra (Jalgaon, Nashik)</li>
+                <li>Uttarakhand</li>
+                <li>Punjab</li>
+                <li>Haryana (Karnal, Sirsa, Hisar, Sonipat, Kurukshetra)</li>
+                <li>Himachal Pradesh</li>
+                <li>Jammu &amp; Kashmir</li>
               </ul>
             </div>
           </div>
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-white/70 text-[11px]">
             <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-              <span>© 2026 Khetivo Technologies Pvt. Ltd. All rights reserved.</span>
+              <span>© 2026 Altifrost Pvt. Ltd. All rights reserved</span>
               <span className="hidden sm:inline text-white/40" aria-hidden="true">•</span>
               <span>
                 Design &amp; Developed By{" "}

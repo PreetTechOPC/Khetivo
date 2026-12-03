@@ -1754,7 +1754,7 @@ export default function DashboardPage() {
 
           // 2. Process Live Farms
           let loadedFarms: FarmData[] = [];
-          if (cloudFarms) {
+          if (cloudFarms && cloudFarms.length > 0) {
             const mappedFarms: FarmData[] = cloudFarms.map((cf: any) => {
               const farmId = cf.$id || cf.id;
               const farmCrops = allCropsList.filter((c) => c.farmId === farmId);
