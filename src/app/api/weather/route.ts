@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const GOOGLE_WEATHER_API_KEY =
-  process.env.GOOGLE_WEATHER_API_KEY || "AIzaSyC1-3S4-voDyu3NLKmXS5SggVBYxHrOOcY";
+const GOOGLE_WEATHER_API_KEY = process.env.GOOGLE_WEATHER_API_KEY;
 
 const DEFAULT_COORDS = { lat: 30.901, lng: 75.8573, name: "Ludhiana", region: "Punjab" };
 
