@@ -5203,15 +5203,39 @@ export default function AdminPage() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-[#26352D] mb-1">
-                        Main Variety
+                        Root Stock/ Seed Type
                       </label>
-                      <input
-                        type="text"
-                        value={newCropVariety}
+                      <select
+                        value={
+                          ["HyBrid Seed", "MM9", "M111", "G969", "Seed Ling"].includes(newCropVariety)
+                            ? newCropVariety
+                            : newCropVariety === ""
+                            ? ""
+                            : "Others"
+                        }
                         onChange={(e) => setNewCropVariety(e.target.value)}
-                        placeholder="e.g. PBW-826 / HD-3086"
-                        className="w-full px-3 py-2 bg-[#FBFDFB] rounded-xl border border-[#DCE6DE] focus:border-[#0C4B32] outline-none text-[#26352D]"
-                      />
+                        className="w-full px-3 py-2 bg-[#FBFDFB] rounded-xl border border-[#DCE6DE] focus:border-[#0C4B32] outline-none text-[#26352D] font-medium cursor-pointer"
+                      >
+                        <option value="" disabled>
+                          Select Root Stock / Seed Type
+                        </option>
+                        <option value="HyBrid Seed">HyBrid Seed</option>
+                        <option value="MM9">MM9</option>
+                        <option value="M111">M111</option>
+                        <option value="G969">G969</option>
+                        <option value="Seed Ling">Seed Ling</option>
+                        <option value="Others">Others</option>
+                      </select>
+                      {newCropVariety !== "" &&
+                        !["HyBrid Seed", "MM9", "M111", "G969", "Seed Ling"].includes(newCropVariety) && (
+                          <input
+                            type="text"
+                            value={newCropVariety === "Others" ? "" : newCropVariety}
+                            onChange={(e) => setNewCropVariety(e.target.value || "Others")}
+                            placeholder="Enter Root Stock / Seed Type manually"
+                            className="w-full mt-2 px-3 py-2 bg-[#FBFDFB] rounded-xl border border-[#DCE6DE] focus:border-[#0C4B32] outline-none text-[#26352D]"
+                          />
+                        )}
                     </div>
 
                     <div>
@@ -5230,7 +5254,7 @@ export default function AdminPage() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-[#26352D] mb-1">
-                        Sowing Window
+                        Plantation Window / Sowing Window
                       </label>
                       <input
                         type="text"

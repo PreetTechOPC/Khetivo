@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { APPWRITE_CONFIG } from "@/lib/appwriteConfig";
-import { getServerDatabases } from "@/lib/appwriteServer";
+import { getServerDatabases, getServerUsers } from "@/lib/appwriteServer";
 import { ID, Query } from "node-appwrite";
 import { sendSubscriptionInvoiceEmail } from "@/lib/emailService";
 
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
     // Payment is valid! Update user subscription in Appwrite
     let subscriptionDoc = null;
     let invoiceDoc = null;
+    let dbError: string | null = null;
 
     if (userId) {
       try {
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
         const subPayload = {
           planTier: planId,
           status: "active",
-          maxAcres: Number(maxAcres) || (planId === "enterprise" ? 50 : 25),
+          maxAcres: Number(maxAcres) || (planId === "enterprise" || planId === "prime" ? 50 : 25),
           startDate,
           renewalDate,
           annualFee: Number(amount) || 0,
@@ -95,10 +96,15 @@ export async function POST(req: NextRequest) {
 
         // 2. Create official billing tax invoice
         const invNo = `KH-RZP-${Date.now().toString().slice(-6)}`;
+        const planLabels: Record<string, string> = {
+          starter: "Starter (Free Forever)",
+          pro: `Pro (${billingCycle === "annual" ? "Annual" : "Monthly"})`,
+          prime: `Prime (${billingCycle === "annual" ? "Annual" : "Monthly"})`,
+          enterprise: `Enterprise Agri (${billingCycle === "annual" ? "Annual" : "Monthly"})`,
+        };
         const planDisplayName =
-          planId === "enterprise"
-            ? `Enterprise Agri (${billingCycle === "annual" ? "Annual" : "Monthly"})`
-            : `Precision Pro (${billingCycle === "annual" ? "Annual" : "Monthly"})`;
+          planLabels[String(planId).toLowerCase()] ||
+          `Pro (${billingCycle === "annual" ? "Annual" : "Monthly"})`;
 
         invoiceDoc = await databases.createDocument(
           APPWRITE_CONFIG.DATABASE_ID,
@@ -115,30 +121,56 @@ export async function POST(req: NextRequest) {
             status: "Paid",
           }
         );
-
-        // 3. Send purchased successfully email with invoice
-        const targetEmail = userEmail || "farmer@khetivo.com";
-        const targetName = farmerName || "Valued Farmer";
-        const formattedDate = new Date(startDate).toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        });
-
-        // Fire and forget or await dispatch
-        sendSubscriptionInvoiceEmail({
-          toEmail: targetEmail,
-          farmerName: targetName,
-          invoiceNo: invNo,
-          planName: planDisplayName,
-          period: billingCycle === "annual" ? "Annual License (1 Year)" : "Monthly License (1 Month)",
-          amount: Number(amount) || 0,
-          paymentMethod: `Razorpay (${razorpay_payment_id})`,
-          date: formattedDate,
-          paymentId: razorpay_payment_id,
-        }).catch((e) => console.error("[Background email send error]:", e));
       } catch (dbErr: any) {
-        console.warn("[Appwrite sync after Razorpay payment warning]:", dbErr.message);
+        dbError = dbErr?.message || "Failed to save subscription in database";
+        console.error("[Appwrite sync after Razorpay payment error]:", dbError);
+      }
+
+      // 3. Send purchased successfully email with invoice (independent of Appwrite DB status)
+      let resolvedEmail = userEmail;
+      let resolvedName = farmerName;
+      if (!resolvedEmail) {
+        try {
+          const appwriteUser = await getServerUsers().get(userId);
+          if (appwriteUser?.email) resolvedEmail = appwriteUser.email;
+          if (!resolvedName && appwriteUser?.name) resolvedName = appwriteUser.name;
+        } catch {
+          // userId may be a local/phone ID rather than an Appwrite user ID
+        }
+      }
+
+      const planLabelsEmail: Record<string, string> = {
+        starter: "Starter (Free Forever)",
+        pro: `Pro (${billingCycle === "annual" ? "Annual" : "Monthly"})`,
+        prime: `Prime (${billingCycle === "annual" ? "Annual" : "Monthly"})`,
+        enterprise: `Enterprise Agri (${billingCycle === "annual" ? "Annual" : "Monthly"})`,
+      };
+      const emailPlanName =
+        planLabelsEmail[String(planId).toLowerCase()] ||
+        `Pro (${billingCycle === "annual" ? "Annual" : "Monthly"})`;
+      const emailInvNo = `KH-RZP-${Date.now().toString().slice(-6)}`;
+      const formattedDate = new Date().toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+
+      if (resolvedEmail) {
+        try {
+          await sendSubscriptionInvoiceEmail({
+            toEmail: resolvedEmail,
+            farmerName: resolvedName || "Valued Farmer",
+            invoiceNo: emailInvNo,
+            planName: emailPlanName,
+            period: billingCycle === "annual" ? "Annual License (1 Year)" : "Monthly License (1 Month)",
+            amount: Number(amount) || 0,
+            paymentMethod: `Razorpay (${razorpay_payment_id})`,
+            date: formattedDate,
+            paymentId: razorpay_payment_id,
+          });
+        } catch (e) {
+          console.error("[Subscription email send error]:", e);
+        }
       }
     }
 
@@ -149,6 +181,7 @@ export async function POST(req: NextRequest) {
       orderId: razorpay_order_id,
       subscription: subscriptionDoc,
       invoice: invoiceDoc,
+      dbError,
     });
   } catch (error: any) {
     console.error("[Razorpay verify payment error]:", error);

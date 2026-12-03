@@ -57,7 +57,7 @@ export default function PrivacyPolicyPage() {
       <section id="how-we-use" className="scroll-mt-24 space-y-3">
         <h2 className="text-lg font-semibold text-[#0C4B32]">3. How We Use Your Information</h2>
         <ul className="list-disc space-y-2 pl-5">
-          <li>Deliver hyper-local weather forecasts, satellite crop health insights, and PAU-aligned agronomic advisories tailored to your crops and pin codes.</li>
+          <li>Deliver hyper-local weather forecasts, satellite crop health insights, and agronomic advisories tailored to your crops and pin codes.</li>
           <li>Power multi-farm management, worker delegation, equipment service reminders, and profit &amp; loss reporting.</li>
           <li>Verify identity via OTP/OAuth, process subscription payments, and send critical alerts (such as frost, heavy rain, or pest warnings).</li>
           <li>Improve platform accuracy, troubleshoot bugs, and provide Farmer Support Desk assistance.</li>

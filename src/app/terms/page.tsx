@@ -42,7 +42,7 @@ export default function TermsOfServicePage() {
       <section id="services" className="scroll-mt-24 space-y-3">
         <h2 className="text-lg font-semibold text-[#0C4B32]">2. Platform Services &amp; Advisory Disclaimer</h2>
         <p>
-          Khetivo provides digital tools for multi-farm GPS mapping, live weather monitoring, crop cycle tracking, PAU-aligned agronomic advisories, AI leaf disease scanning, fleet maintenance, store inventory, worker delegation, and mandi ledger accounting.
+          Khetivo provides digital tools for multi-farm GPS mapping, live weather monitoring, crop cycle tracking, agronomic advisories, AI leaf disease scanning, fleet maintenance, store inventory, worker delegation, and mandi ledger accounting.
         </p>
         <p>
           <strong>Agronomic &amp; Weather Disclaimer:</strong> Weather forecasts, satellite indices, AI leaf scan detections, and crop advisories are decision-support tools based on third-party data and agronomic models. Farming outcomes depend on local soil, weather, seed quality, and field execution; Khetivo does not guarantee specific crop yields, mandi prices, or pest-control outcomes. Always verify critical chemical or dosage decisions with a qualified local agronomist.

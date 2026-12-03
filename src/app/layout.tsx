@@ -21,13 +21,13 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://khetivo.com"),
   title: "Khetivo | Smart Agriculture & Precision Farm Management System",
   description:
-    "Khetivo empowers Indian farmers with precision agriculture: live farm weather data, multi-farm GPS management, crop cycle tracking, PAU advisories, equipment maintenance, store inventory, worker delegation, and mandi ledger.",
+    "Khetivo empowers Indian farmers with precision agriculture: live farm weather data, multi-farm GPS management, crop cycle tracking, crop advisories, equipment maintenance, store inventory, worker delegation, and mandi ledger.",
   keywords: [
     "Khetivo",
     "smart agriculture",
     "precision farming India",
     "farm management system",
-    "crop advisory PAU",
+    "crop advisory",
     "farm equipment maintenance",
     "farm inventory management",
     "agricultural weather updates",
@@ -109,7 +109,7 @@ export default function RootLayout({
                 priceCurrency: "INR",
               },
               description:
-                "Complete farm operating system for Indian farmers featuring GPS farm mapping, live weather updates, PAU crop advisories, equipment maintenance, inventory tracking, task delegation, and mandi financials.",
+                "Complete farm operating system for Indian farmers featuring GPS farm mapping, live weather updates, crop advisories, equipment maintenance, inventory tracking, task delegation, and mandi financials.",
               aggregateRating: {
                 "@type": "AggregateRating",
                 ratingValue: "4.9",

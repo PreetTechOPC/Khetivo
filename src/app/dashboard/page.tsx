@@ -402,6 +402,22 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanDef[] = [
     ],
   },
   {
+    id: "prime",
+    name: "Prime",
+    tagline: "Advanced Plan (Annual)",
+    monthlyPrice: 667,
+    annualPrice: 7999,
+    acreageLimit: "Up to 50 Acres",
+    farmLimit: "Up to 5 Farms • 10 Stores",
+    seats: "Custom Team Seats",
+    features: [
+      "Up to 5 farm locations & 10 stores.",
+      "All core Khetivo modules & farm-wise analytics.",
+      "Detailed financial, production and input reports.",
+      "Equipment, machinery & advanced workforce management.",
+    ],
+  },
+  {
     id: "enterprise",
     name: "Enterprise Agri",
     tagline: "Per Annum (Launch Offer)",
@@ -410,7 +426,6 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanDef[] = [
     acreageLimit: "Unlimited Acres",
     farmLimit: "Unlimited Farms",
     seats: "Dedicated Account Desk",
-    isCurrent: true,
     features: [
       "Unlimited Farms & Holdings across all regions.",
       "Recommended Do's & Don'ts: Stage-wise admin agronomy guides.",
@@ -1694,6 +1709,9 @@ export default function DashboardPage() {
           // Process live subscription
           if (cloudSubscription && cloudSubscription.planTier) {
             setActivePlanId(cloudSubscription.planTier);
+          } else if (typeof window !== "undefined") {
+            const localPlan = localStorage.getItem(`khetivo_active_plan_${getCurrentUserId()}`);
+            if (localPlan) setActivePlanId(localPlan);
           }
 
           // Process live crop master templates from Appwrite Cloud
@@ -1999,6 +2017,15 @@ export default function DashboardPage() {
                 status: inv.status || "Paid",
               }))
             );
+          } else if (typeof window !== "undefined") {
+            try {
+              const localInvs = JSON.parse(
+                localStorage.getItem(`khetivo_invoices_${getCurrentUserId()}`) || "[]"
+              );
+              if (Array.isArray(localInvs) && localInvs.length > 0) {
+                setInvoices(localInvs);
+              }
+            } catch {}
           }
 
           // 10. Process Live Advisories & Broadcasts
@@ -3284,7 +3311,7 @@ export default function DashboardPage() {
   // SUBSCRIPTION & PLAN STATES & HANDLERS
   // ==========================================
   const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">("annual");
-  const [activePlanId, setActivePlanId] = useState<string>("enterprise");
+  const [activePlanId, setActivePlanId] = useState<string>("starter");
   const [invoices, setInvoices] = useState<BillingInvoice[]>(INITIAL_INVOICES);
   const [subscriptionToast, setSubscriptionToast] = useState<string | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
@@ -5303,17 +5330,27 @@ export default function DashboardPage() {
                           ? t.nav_settings
                           : item.label;
 
+                      const isLockedByPlan =
+                        activePlanId === "starter" &&
+                        !["dashboard", "weather", "expenses", "farms", "subscription", "settings", "support"].includes(item.id);
+
                       return (
                         <button
                           key={item.id}
                           type="button"
                           onClick={() => {
+                            if (isLockedByPlan) {
+                              router.push("/pricing");
+                              return;
+                            }
                             setActiveTab(item.id);
                             setSidebarOpen(false);
                           }}
                           className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-colors text-left cursor-pointer group ${
                             isActive
                               ? "bg-[#0C4B32] text-white shadow-xs font-semibold"
+                              : isLockedByPlan
+                              ? "text-[#889B90] hover:text-[#0C4B32] hover:bg-[#F4F8F4] font-medium"
                               : "text-[#26352D] hover:text-[#0C4B32] hover:bg-[#F4F8F4] font-medium"
                           }`}
                         >
@@ -5323,6 +5360,11 @@ export default function DashboardPage() {
                             }`}
                           />
                           <span className="flex-1 truncate">{translatedLabel}</span>
+                          {isLockedByPlan && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                              PRO
+                            </span>
+                          )}
                           {item.badge && (
                             <span
                               className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
@@ -11087,31 +11129,6 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  {/* Billing Frequency Switcher */}
-                  <div className="flex items-center p-1 bg-[#F4F8F4] rounded-xl border border-[#DCE6DE]">
-                    <button
-                      type="button"
-                      onClick={() => setBillingCycle("annual")}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                        billingCycle === "annual"
-                          ? "bg-[#0C4B32] text-white shadow-xs font-semibold"
-                          : "text-[#55685D] hover:text-[#26352D]"
-                      }`}
-                    >
-                      {t.annual_billing}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBillingCycle("monthly")}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                        billingCycle === "monthly"
-                          ? "bg-[#0C4B32] text-white shadow-xs font-semibold"
-                          : "text-[#55685D] hover:text-[#26352D]"
-                      }`}
-                    >
-                      Monthly
-                    </button>
-                  </div>
                 </div>
 
                 {/* Active Plan Overview Card */}
@@ -11122,19 +11139,34 @@ export default function DashboardPage() {
                         <span className="text-[11px] font-semibold text-[#0C4B32] bg-[#E7F3EB] px-2.5 py-0.5 rounded-full border border-[#C6E2D0]">
                           Active License
                         </span>
-                        <span className="text-[11px] text-[#55685D]">
-                          Renews on 14 Nov 2027 via UPI AutoPay
+                        <span className="text-[11px] font-medium text-[#26352D]">
+                          {(() => {
+                            const currentPlan = SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId);
+                            if (!currentPlan || currentPlan.annualPrice === 0) {
+                              return "Free Forever • No expiry";
+                            }
+                            const latestInv = invoices[0];
+                            const baseTime = latestInv?.date ? new Date(latestInv.date).getTime() : Date.now();
+                            const expiryTime = baseTime + 365 * 24 * 60 * 60 * 1000;
+                            const daysLeft = Math.max(0, Math.ceil((expiryTime - Date.now()) / (24 * 60 * 60 * 1000)));
+                            const expiryDateStr = new Date(expiryTime).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            });
+                            return `Expires in ${daysLeft} days (${expiryDateStr})`;
+                          })()}
                         </span>
                       </div>
                       <h3 className="text-lg font-bold text-[#26352D]">
-                        {SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId)?.name || "Precision Enterprise Agri"}
+                        {SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId)?.name || "Kisan Starter"}
                       </h3>
                     </div>
 
                     <div className="flex items-baseline gap-1 sm:text-right">
                       <span className="text-2xl font-bold text-[#0C4B32]">
                         {(() => {
-                          const currentPlan = SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId) || SUBSCRIPTION_PLANS[2];
+                          const currentPlan = SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId) || SUBSCRIPTION_PLANS[0];
                           if (billingCycle === "annual") {
                             return currentPlan.annualPrice === 0 ? "Free" : `₹${currentPlan.annualPrice.toLocaleString("en-IN")}`;
                           }
@@ -11143,7 +11175,7 @@ export default function DashboardPage() {
                       </span>
                       <span className="text-xs text-[#55685D] font-normal">
                         {(() => {
-                          const currentPlan = SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId) || SUBSCRIPTION_PLANS[2];
+                          const currentPlan = SUBSCRIPTION_PLANS.find((p) => p.id === activePlanId) || SUBSCRIPTION_PLANS[0];
                           return currentPlan.annualPrice === 0 ? "forever" : billingCycle === "annual" ? "/ year" : "/ month";
                         })()}
                       </span>
@@ -11184,103 +11216,6 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Available Plan Tiers (Simple 3 Cards) */}
-                <div>
-                  <h3 className="text-sm font-semibold text-[#26352D] mb-3">
-                    Available Plans
-                  </h3>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {SUBSCRIPTION_PLANS.map((plan) => {
-                      const isCurrent = activePlanId === plan.id;
-                      const priceVal =
-                        billingCycle === "annual"
-                          ? plan.annualPrice === 0
-                            ? "Free"
-                            : `₹${plan.annualPrice.toLocaleString("en-IN")}`
-                          : plan.monthlyPrice === 0
-                          ? "Free"
-                          : `₹${plan.monthlyPrice.toLocaleString("en-IN")}`;
-                      const period = plan.annualPrice === 0 ? "forever" : billingCycle === "annual" ? "/ year" : "/ month";
-
-                      return (
-                        <div
-                          key={plan.id}
-                          className={`rounded-2xl p-4 sm:p-5 border bg-white flex flex-col justify-between transition-all ${
-                            isCurrent
-                              ? "border-[#0C4B32] ring-1 ring-[#0C4B32]/20 shadow-xs"
-                              : "border-[#E5ECE7] hover:border-[#C6E2D0]"
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-center justify-between mb-2">
-                              <h4 className="text-sm font-bold text-[#26352D]">{plan.name}</h4>
-                              {isCurrent && (
-                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#E7F3EB] text-[#0C4B32] border border-[#C6E2D0]">
-                                  Active Plan
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="mb-3">
-                              <span className="text-xl font-bold text-[#0C4B32]">{priceVal}</span>
-                              <span className="text-xs text-[#55685D] ml-1">{period}</span>
-                              <p className="text-[11px] text-[#55685D] mt-0.5">{plan.acreageLimit} • {plan.farmLimit}</p>
-                            </div>
-
-                            <ul className="space-y-2 border-t border-[#E5ECE7] pt-3 text-xs text-[#26352D] mb-4">
-                              {plan.features.map((feat, fIdx) => (
-                                <li key={fIdx} className="flex items-start gap-2">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[#0C4B32] mt-1.5 shrink-0" />
-                                  <span className="text-[11px] leading-snug">
-                                    {feat.includes("(Coming Soon)") ? (
-                                      <>
-                                        {feat.replace("(Coming Soon)", "").trim()}{" "}
-                                        <span className="inline-block px-1.5 py-0.2 text-[9px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded">
-                                          Coming Soon
-                                        </span>
-                                      </>
-                                    ) : (
-                                      feat
-                                    )}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div>
-                            {isCurrent ? (
-                              <button
-                                type="button"
-                                disabled
-                                className="w-full py-2 text-xs font-semibold rounded-xl bg-[#E7F3EB] text-[#0C4B32] cursor-default text-center"
-                              >
-                                Current Plan
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={isProcessingPayment}
-                                onClick={() => handleSelectPlan(plan.id)}
-                                className="w-full py-2 text-xs font-semibold rounded-xl bg-white hover:bg-[#F4F8F4] text-[#0C4B32] border border-[#0C4B32] transition-colors cursor-pointer disabled:opacity-60 flex items-center justify-center gap-1.5"
-                              >
-                                {isProcessingPayment ? (
-                                  <>
-                                    <div className="w-3.5 h-3.5 border-2 border-[#0C4B32]/30 border-t-[#0C4B32] rounded-full animate-spin" />
-                                    <span>Processing...</span>
-                                  </>
-                                ) : (
-                                  <span>Select Plan</span>
-                                )}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
 
                 {/* Billing Invoices List */}
                 <div className="bg-white rounded-2xl border border-[#E5ECE7] p-5 shadow-xs space-y-3">

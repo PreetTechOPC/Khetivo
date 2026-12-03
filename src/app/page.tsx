@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -134,6 +134,17 @@ export default function Home() {
       setAuthModalOpen(true);
     }
   };
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("auth") === "login") {
+        setAuthMode("signin");
+        setAuthStep("form");
+        setAuthModalOpen(true);
+      }
+    }
+  }, []);
 
   // Testimonial Auto-Slider State
   const [activeTestimonialIndex, setActiveTestimonialIndex] = useState(0);
@@ -774,6 +785,9 @@ export default function Home() {
             <a href="#how-it-works" className="hover:text-[var(--color-secondary)] transition-colors">
               How It Works
             </a>
+            <a href="/pricing" className="hover:text-[var(--color-secondary)] transition-colors">
+              Pricing
+            </a>
           </nav>
 
           {/* Desktop CTA Actions */}
@@ -902,12 +916,12 @@ export default function Home() {
               {/* Main Headline */}
               <h1 className="text-3xl sm:text-4xl lg:text-[2.9rem] font-bold tracking-tight text-[#0C4B32] leading-[1.16]">
                 Your Complete Digital Farm Operating System.{" "}
-                <span className="text-[#278449]">Manage Land, Crops &amp; Machinery</span> From One Unified Dashboard.
+                <span className="text-[#278449]">Manage Multiple Farms, Crops &amp; Machinery</span> From One Unified Dashboard.
               </h1>
 
               {/* Supporting Subheadline */}
               <p className="text-base sm:text-lg text-[#55685D] max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
-                Everything Indian farmers need in one place: live coordinate weather radar, multi-farm GPS parcels, PAU crop growth timelines, field task delegators, store inventory alerts, equipment maintenance logs, and real-time mandi financial ledgers.
+                Everything Indian farmers need in one place: live coordinate weather radar, multi-farm GPS parcels, field task delegators, store inventory alerts, equipment maintenance logs, and real-time mandi financial ledgers.
               </p>
 
               {/* Dual CTA Buttons */}
@@ -921,7 +935,7 @@ export default function Home() {
                   className="btn btn-primary text-sm sm:text-base px-6 py-3.5 w-full sm:w-auto shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
                 >
                   <Calendar className="w-4 h-4" />
-                  <span>Request a Free Field Demo</span>
+                  <span>Request A Free Live Demo</span>
                 </button>
                 <button
                   type="button"
@@ -954,10 +968,10 @@ export default function Home() {
                 </div>
                 <div className="p-3 rounded-xl bg-white/70 border border-[#E5ECE7] text-left">
                   <div className="text-2xl font-extrabold text-[#0C4B32]">
-                    PAU &amp; ICAR
+                    Multi-Farm
                   </div>
                   <p className="text-xs text-[#55685D] font-medium mt-0.5">
-                    Crop &amp; Pest Standard
+                    GPS &amp; Cloud Sync
                   </p>
                 </div>
                 <div className="p-3 rounded-xl bg-white/70 border border-[#E5ECE7] text-left">
@@ -1075,10 +1089,13 @@ export default function Home() {
                 About Khetivo
               </span>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#0C4B32] tracking-tight leading-snug">
-                Built For Farmers, Powered by Agricultural Science &amp; Real Field Data
+                One Platform. Every Farm. Smarter Agriculture.
               </h2>
               <p className="text-sm sm:text-base text-[#55685D] leading-relaxed">
-                Khetivo was born with a singular mission: to eliminate agricultural guesswork and equip Indian farmers with an enterprise-grade digital operating system. From family holdings to commercial agro-enterprises, we bridge the gap between PAU agronomy research, live satellite data, and daily field execution.
+                Khetivo is India&apos;s Complete Farm Operating System, designed to simplify, streamline and modernize agricultural management. From managing multiple farms, crops, inventory, machinery and workforce to monitoring farm performance, financials, weather conditions and crop advisories — Khetivo brings every aspect of farming together on one intelligent platform.
+              </p>
+              <p className="text-sm sm:text-base text-[#55685D] leading-relaxed">
+                We empower farmers and agricultural enterprises with the tools, insights and technology they need to manage better, make smarter decisions and build more productive, efficient and profitable farms.
               </p>
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="p-4 rounded-2xl bg-[#F4F8F4] border border-[#DCE6DE]">
@@ -1107,8 +1124,8 @@ export default function Home() {
                       1
                     </div>
                     <div>
-                      <strong className="text-sm text-[#26352D] block font-semibold">100% Data Isolation &amp; Privacy</strong>
-                      <span>Every farmer&apos;s parcel boundaries, yield numbers, equipment fleets, and financial invoices remain strictly private and encrypted on cloud databases.</span>
+                      <strong className="text-sm text-[#26352D] block font-semibold">FARM INTELLIGENCE — Know Your Farm. Understand Your Performance.</strong>
+                      <span>Centralized farm dashboards, production and financial analytics, weather insights, crop performance and data-driven decision-making.</span>
                     </div>
                   </div>
 
@@ -1117,8 +1134,8 @@ export default function Home() {
                       2
                     </div>
                     <div>
-                      <strong className="text-sm text-[#26352D] block font-semibold">Verified Agronomy Packages</strong>
-                      <span>All crop stages, pest alerts, and critical irrigation windows are mapped against Punjab Agricultural University (PAU) and ICAR guidelines.</span>
+                      <strong className="text-sm text-[#26352D] block font-semibold">FARM OPERATIONS — Manage Everything. Miss Nothing.</strong>
+                      <span>Complete management of inventory, machinery, crop planning, workforce, task assignments, farm activities and operational records.</span>
                     </div>
                   </div>
 
@@ -1127,8 +1144,8 @@ export default function Home() {
                       3
                     </div>
                     <div>
-                      <strong className="text-sm text-[#26352D] block font-semibold">Real-Time Farm Weather</strong>
-                      <span>Hyper-local weather forecasts accurate to your farm coordinates, alerting you to frost, high winds, and ideal spray hours.</span>
+                      <strong className="text-sm text-[#26352D] block font-semibold">FARM ADVISORY &amp; PRECISION — Stay Ahead. Farm Smarter.</strong>
+                      <span>Weather-based spray advisories, pest and disease alerts, crop-specific guidance, agronomist coordination and the evolving power of AI, precision agriculture and smart automation.</span>
                     </div>
                   </div>
                 </div>
@@ -1145,15 +1162,19 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
             <span className="text-xs font-bold uppercase tracking-wider text-red-700 bg-red-50 px-3.5 py-1 rounded-full border border-red-200">
-              The Real Ground Reality
+              THE GROUND REALITY
             </span>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-[var(--color-primary)]">
-              4 Critical Operational Bottlenecks Solved by Khetivo
+              Farming Is Complex. Managing It Shouldn&apos;t Be.
             </h2>
             <p className="text-sm sm:text-base text-[var(--color-text-muted)] font-normal leading-relaxed">
-              Managing a farm without a centralized digital dashboard leads to broken machinery, expired chemical stores, unmonitored field tasks, and untracked mandi revenues.
+              Managing a farm without a centralized digital dashboard leads to broken machinery, expired chemical inventories, unmonitored field activities, disconnected teams, untracked expenses and limited visibility into actual farm profitability. As farms grow, managing multiple locations, resources, people and operations through scattered records, spreadsheets and manual communication becomes increasingly difficult. Khetivo bridges this gap by bringing every farm operation, resource and performance metric into one centralized Farm Operating System.
             </p>
           </div>
+
+          <h3 className="text-xl sm:text-2xl font-bold text-[#0C4B32] text-center mb-8">
+            The Four Critical Operational Bottlenecks Solved by Khetivo
+          </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* Problem 1 */}
@@ -1162,13 +1183,15 @@ export default function Home() {
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-[#26352D]">
-                Scattered Holdings &amp; Boundary Confusion
+                1. Fragmented Farm Management
               </h3>
               <p className="text-xs text-[#55685D] leading-relaxed">
-                Operating scattered parcels without centralized GPS records leads to uneven fertilizer dosage, incorrect seed calculations, and poor crop rotation tracking.
+                <strong className="text-red-700 block mb-1">THE PROBLEM</strong>
+                Managing multiple farms through scattered records and disconnected systems makes it difficult to monitor production, expenses, losses and overall profitability.
               </p>
-              <div className="text-[11px] font-semibold text-red-700 pt-2 border-t border-red-100 flex items-center gap-1">
-                <span>Solved: Multi-Farm GPS Registry &amp; Soil Profiles</span>
+              <div className="text-[11px] font-semibold text-[#0C4B32] pt-2 border-t border-red-100">
+                <span className="block font-bold mb-0.5">THE KHETIVO SOLUTION</span>
+                <span>A centralized multi-farm dashboard with individual farm reports, consolidated performance metrics, financial tracking and real-time operational visibility.</span>
               </div>
             </div>
 
@@ -1178,13 +1201,15 @@ export default function Home() {
                 <ShieldAlert className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-[#26352D]">
-                Unpredicted Weather &amp; Spray Wash-Offs
+                2. Inventory Loss &amp; Resource Mismanagement
               </h3>
               <p className="text-xs text-[#55685D] leading-relaxed">
-                Spraying expensive pesticides right before sudden rain or during high winds wastes chemicals, burns plants, and leaves crops completely unprotected.
+                <strong className="text-red-700 block mb-1">THE PROBLEM</strong>
+                Untracked fertilizer and chemical consumption, unexpected stock shortages, expired agricultural inputs and poor inventory visibility lead to unnecessary financial losses.
               </p>
-              <div className="text-[11px] font-semibold text-red-700 pt-2 border-t border-red-100 flex items-center gap-1">
-                <span>Solved: Live Hyper-Local Weather Radar</span>
+              <div className="text-[11px] font-semibold text-[#0C4B32] pt-2 border-t border-red-100">
+                <span className="block font-bold mb-0.5">THE KHETIVO SOLUTION</span>
+                <span>Smart inventory tracking with customizable minimum stock levels, low-stock notifications, 90-day expiry alerts and farm-wise input consumption records.</span>
               </div>
             </div>
 
@@ -1194,13 +1219,15 @@ export default function Home() {
                 <Wrench className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-[#26352D]">
-                Machinery Breakdowns at Peak Harvest
+                3. Unmonitored Machinery &amp; Field Operations
               </h3>
               <p className="text-xs text-[#55685D] leading-relaxed">
-                Tractors, rotavators, and solar pumps breaking down during peak sowing or harvesting stops operations and causes severe delays and financial losses.
+                <strong className="text-red-700 block mb-1">THE PROBLEM</strong>
+                Equipment breakdowns, missed maintenance schedules, unrecorded field activities and delayed reporting can disrupt critical farming operations.
               </p>
-              <div className="text-[11px] font-semibold text-red-700 pt-2 border-t border-red-100 flex items-center gap-1">
-                <span>Solved: Equipment Tracking &amp; Maintenance Tickets</span>
+              <div className="text-[11px] font-semibold text-[#0C4B32] pt-2 border-t border-red-100">
+                <span className="block font-bold mb-0.5">THE KHETIVO SOLUTION</span>
+                <span>Digital machinery records, equipment status monitoring, scheduled maintenance reminders, breakdown reporting and centralized task tracking.</span>
               </div>
             </div>
 
@@ -1210,13 +1237,15 @@ export default function Home() {
                 <DollarSign className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-[#26352D]">
-                No Real-Time Profit &amp; Loss Tracking
+                4. Disconnected Teams &amp; Lack of Operational Control
               </h3>
               <p className="text-xs text-[#55685D] leading-relaxed">
-                Receipts kept in notebooks make it impossible to calculate true net margin per acre or prove financial stability for bank loans and mandi settlements.
+                <strong className="text-red-700 block mb-1">THE PROBLEM</strong>
+                Poor coordination between agronomists, accountants, purchase managers, sales teams and field workers results in communication gaps, unclear responsibilities and limited accountability.
               </p>
-              <div className="text-[11px] font-semibold text-red-700 pt-2 border-t border-red-100 flex items-center gap-1">
-                <span>Solved: Mandi Ledger &amp; Digital Invoicing</span>
+              <div className="text-[11px] font-semibold text-[#0C4B32] pt-2 border-t border-red-100">
+                <span className="block font-bold mb-0.5">THE KHETIVO SOLUTION</span>
+                <span>Role-based access control, farm-wise workforce management, task assignments, activity records and centralized team coordination with department-specific permissions.</span>
               </div>
             </div>
           </div>
@@ -1270,7 +1299,7 @@ export default function Home() {
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-bold text-[#26352D]">
-                    2. PAU-Aligned Crop Growth Timelines &amp; Packages
+                    2. Crop Growth Timelines &amp; Packages
                   </h3>
                   <p className="text-xs sm:text-sm text-[#55685D] mt-1 leading-relaxed">
                     Select verified crop master templates for regional varieties (HD-2967, PR-126, Basmati-1509). Track day counts, growth milestones, critical irrigation moisture thresholds, and recommended fungicide applications.
@@ -1372,7 +1401,7 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Feature 3: Crop Life-Cycle & PAU Timeline */}
+            {/* Feature 3: Crop Life-Cycle & Timeline */}
             <div className="card-base p-6 space-y-3 bg-white">
               <div className="w-10 h-10 rounded-xl bg-[#E7F3EB] text-[#0C4B32] flex items-center justify-center font-bold text-sm">
                 <Sprout className="w-5 h-5 text-[var(--color-secondary)]" />
@@ -1381,7 +1410,7 @@ export default function Home() {
                 Crop Master &amp; Growth Timelines
               </h3>
               <p className="text-xs text-[var(--color-text-muted)] font-normal leading-relaxed">
-                Pre-configured PAU crop templates for Wheat (HD-2967, PBW-343), Paddy (PR-126, Basmati-1509), and Cotton. Track sowing age, vegetative stage, critical irrigation windows, and target yield quintals.
+                Pre-configured crop templates for Wheat (HD-2967, PBW-343), Paddy (PR-126, Basmati-1509), and Cotton. Track sowing age, vegetative stage, critical irrigation windows, and target yield quintals.
               </p>
             </div>
 
@@ -1621,7 +1650,7 @@ export default function Home() {
                 Assign Crops &amp; Operational Tasks
               </h3>
               <p className="text-xs text-[#55685D] leading-relaxed">
-                Add crops from PAU master templates with pre-configured growth timelines. Schedule irrigation, fertilization, and spraying tasks in the interactive field calendar.
+                Add crops from master templates with pre-configured growth timelines. Schedule irrigation, fertilization, and spraying tasks in the interactive field calendar.
               </p>
             </div>
 
@@ -1636,75 +1665,6 @@ export default function Home() {
               <p className="text-xs text-[#55685D] leading-relaxed">
                 Monitor live weather radar, manage warehouse fertilizer/seed stocks, record crop sales, and generate digital profit &amp; loss statements with one click.
               </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================================= */}
-      {/* 9. OUR AGRONOMY & SCIENTIFIC TEAM (OUR TEAM)                             */}
-      {/* ========================================================================= */}
-      <section id="team" className="py-16 sm:py-24 bg-[var(--color-background)] border-b border-[var(--color-border)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-secondary)] bg-[var(--color-surface)] px-3 py-1 rounded-full border border-[var(--color-border)]">
-              Scientific Leadership
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--color-primary)]">
-              Backed by Senior Agronomists &amp; Agricultural Scientists
-            </h2>
-            <p className="text-sm sm:text-base text-[var(--color-text-muted)] font-normal">
-              Every package of practices, disease advisory, and soil threshold in Khetivo is reviewed by certified university crop scientists.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Team Member 1 */}
-            <div className="p-5 rounded-2xl bg-white border border-[#E5ECE7] text-center space-y-3 shadow-xs">
-              <div className="w-16 h-16 rounded-full bg-[#E7F3EB] text-[#0C4B32] font-bold text-lg flex items-center justify-center mx-auto border-2 border-[#C6E2D0]">
-                DA
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#26352D]">Dr. Amanpreet Singh</h3>
-                <p className="text-[11px] font-semibold text-[#0C4B32]">Chief Agronomist</p>
-                <p className="text-[10px] text-[#889B90] mt-1">Ex-PAU Agronomy Lead • 22+ Yrs Experience in Rabi &amp; Kharif Crops</p>
-              </div>
-            </div>
-
-            {/* Team Member 2 */}
-            <div className="p-5 rounded-2xl bg-white border border-[#E5ECE7] text-center space-y-3 shadow-xs">
-              <div className="w-16 h-16 rounded-full bg-[#E7F3EB] text-[#0C4B32] font-bold text-lg flex items-center justify-center mx-auto border-2 border-[#C6E2D0]">
-                DH
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#26352D]">Dr. Harpreet Singh</h3>
-                <p className="text-[11px] font-semibold text-[#0C4B32]">Senior Crop Pathologist</p>
-                <p className="text-[10px] text-[#889B90] mt-1">Specialist in Foliar Blights, Yellow Rust &amp; Bio-Fungicide Formulations</p>
-              </div>
-            </div>
-
-            {/* Team Member 3 */}
-            <div className="p-5 rounded-2xl bg-white border border-[#E5ECE7] text-center space-y-3 shadow-xs">
-              <div className="w-16 h-16 rounded-full bg-[#E7F3EB] text-[#0C4B32] font-bold text-lg flex items-center justify-center mx-auto border-2 border-[#C6E2D0]">
-                ES
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#26352D]">Er. Sukhwinder Brar</h3>
-                <p className="text-[11px] font-semibold text-[#0C4B32]">Head of Agri-IoT Hardware</p>
-                <p className="text-[10px] text-[#889B90] mt-1">Wireless Soil Moisture Probes &amp; Rural Sensor Networks</p>
-              </div>
-            </div>
-
-            {/* Team Member 4 */}
-            <div className="p-5 rounded-2xl bg-white border border-[#E5ECE7] text-center space-y-3 shadow-xs">
-              <div className="w-16 h-16 rounded-full bg-[#E7F3EB] text-[#0C4B32] font-bold text-lg flex items-center justify-center mx-auto border-2 border-[#C6E2D0]">
-                ND
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-[#26352D]">Navjot Dhillon, M.Sc.</h3>
-                <p className="text-[11px] font-semibold text-[#0C4B32]">Field Extension Lead</p>
-                <p className="text-[10px] text-[#889B90] mt-1">Village Demonstration Officer &amp; Progressive Farmer Trainer</p>
-              </div>
             </div>
           </div>
         </div>
@@ -2037,7 +1997,7 @@ export default function Home() {
                       <div>
                         <div className="text-white text-sm font-bold tracking-wide">Khetivo Mobile</div>
                         <div className="text-[#86EFAC] text-[11px] font-semibold mt-0.5">Farmer Operating System</div>
-                        <div className="text-white/60 text-[9px] mt-1 font-mono">Offline • GPS Sync • PAU Prescriptions</div>
+                        <div className="text-white/60 text-[9px] mt-1 font-mono">Offline • GPS Sync • Prescriptions</div>
                       </div>
                     </div>
 
@@ -2074,7 +2034,7 @@ export default function Home() {
             {[
               {
                 q: "What modules are included in the Khetivo Farmer Dashboard?",
-                a: "The dashboard integrates 8 core modules: Multi-Holding Farm GPS Registry, Live Weather Radar (coordinates, wind, rain forecasts), Crop Growth Timelines (PAU varieties), Interactive Task Scheduler (Calendar & List view), Store Warehouse Inventory & Expiry Tracking, Equipment & Fleet Maintenance Log, Farm P&L Mandi Ledger, and University Advisories.",
+                a: "The dashboard integrates 8 core modules: Multi-Holding Farm GPS Registry, Live Weather Radar (coordinates, wind, rain forecasts), Crop Growth Timelines, Interactive Task Scheduler (Calendar & List view), Store Warehouse Inventory & Expiry Tracking, Equipment & Fleet Maintenance Log, Farm P&L Mandi Ledger, and Agronomy Advisories.",
               },
               {
                 q: "Is my farm data private from other farmers and buyers?",
@@ -2132,10 +2092,10 @@ export default function Home() {
                 Farmer Support Desk
               </span>
               <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--color-primary)]">
-                Talk to a PAU-Trained Agronomist Today
+                Talk to Our Agronomist Today
               </h2>
               <p className="text-sm text-[var(--color-text-muted)] font-normal leading-relaxed">
-                Have questions about your soil type, persistent leaf rust, or scheduling a free on-field demo? Our duty agronomists are available 7 days a week.
+                Have questions about your soil type, crops, or scheduling a free Live demo? Our duty agronomists are available 6 days a week.
               </p>
 
               <div className="space-y-4 pt-2 text-xs">
@@ -2145,8 +2105,8 @@ export default function Home() {
                   </div>
                   <div>
                     <div className="font-bold text-[#26352D] text-sm">Toll-Free Farmer Advisory Helpline</div>
-                    <div className="text-xs font-mono font-bold text-[#0C4B32] mt-0.5">1800-889-KHETI (Toll-Free)</div>
-                    <div className="text-[11px] text-[#889B90] mt-0.5">Monday to Saturday: 7:00 AM – 7:00 PM</div>
+                    <div className="text-xs font-mono font-bold text-[#0C4B32] mt-0.5">+918923380548</div>
+                    <div className="text-[11px] text-[#889B90] mt-0.5">Monday to Saturday: 9:00 AM – 5:30 PM</div>
                   </div>
                 </div>
 
@@ -2156,7 +2116,7 @@ export default function Home() {
                   </div>
                   <div>
                     <div className="font-bold text-[#26352D] text-sm">WhatsApp Agronomy Support</div>
-                    <div className="text-xs font-mono font-bold text-[#0C4B32] mt-0.5">+91 98140-54321</div>
+                    <div className="text-xs font-mono font-bold text-[#0C4B32] mt-0.5">+91 8923380548</div>
                     <div className="text-[11px] text-[#889B90] mt-0.5">Instant leaf photo analysis &amp; mandi alerts</div>
                   </div>
                 </div>
