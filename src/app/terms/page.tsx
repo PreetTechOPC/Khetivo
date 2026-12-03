@@ -23,7 +23,7 @@ export default function TermsOfServicePage() {
   return (
     <LegalPageLayout
       title="Terms of Service"
-      subtitle="The terms governing access to and use of Khetivo Technologies Pvt. Ltd.’s farm management software, weather intelligence, and mobile companion apps."
+      subtitle="The terms governing access to and use of Altifrost Pvt. Ltd.’s farm management software, weather intelligence, and mobile companion apps."
       lastUpdated="November 30, 2026"
       currentPath="/terms"
       sections={SECTIONS}
@@ -90,7 +90,7 @@ export default function TermsOfServicePage() {
       <section id="liability" className="scroll-mt-24 space-y-3">
         <h2 className="text-lg font-semibold text-[#0C4B32]">7. Limitation of Liability</h2>
         <p>
-          To the maximum extent permitted by law, Khetivo is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis. Khetivo Technologies Pvt. Ltd. shall not be liable for indirect, incidental, or consequential damages, including crop loss, market price fluctuations, or third-party network/power outages, beyond the fees paid by you to Khetivo in the preceding 12 months.
+          To the maximum extent permitted by law, Khetivo is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis. Altifrost Pvt. Ltd. shall not be liable for indirect, incidental, or consequential damages, including crop loss, market price fluctuations, or third-party network/power outages, beyond the fees paid by you to Khetivo in the preceding 12 months.
         </p>
       </section>
 
@@ -100,7 +100,7 @@ export default function TermsOfServicePage() {
           These Terms are governed by the laws of India. Any disputes shall be subject to the exclusive jurisdiction of the competent courts in India.
         </p>
         <div className="rounded-xl border border-[#DCE6DE] bg-[#F4F8F4] p-4 text-xs space-y-1">
-          <p><strong>Khetivo Technologies Pvt. Ltd.</strong></p>
+          <p><strong>Altifrost Pvt. Ltd.</strong></p>
           <p>
             Support &amp; Legal Inquiries:{" "}
             <a href="mailto:hello@khetivo.com" className="font-medium text-[#0C4B32] underline underline-offset-4">

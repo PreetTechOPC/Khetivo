@@ -137,7 +137,7 @@ export function LegalPageLayout({
       <footer className="bg-[#0C4B32] text-white mt-12">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-white/75 sm:flex-row sm:px-6">
           <div className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:gap-3 sm:text-left">
-            <span>© 2026 Khetivo Technologies Pvt. Ltd. All rights reserved.</span>
+            <span>© 2026 Altifrost Pvt. Ltd. All rights reserved.</span>
             <span className="hidden sm:inline text-white/40" aria-hidden="true">•</span>
             <span>
               Design &amp; Developed By{" "}

@@ -4,7 +4,7 @@ import { LegalPageLayout } from "@/components/LegalPageLayout";
 export const metadata: Metadata = {
   title: "Privacy Policy | Khetivo",
   description:
-    "Learn how Khetivo Technologies Pvt. Ltd. collects, uses, protects, and respects your farm, personal, and operational data.",
+    "Learn how Altifrost Pvt. Ltd. collects, uses, protects, and respects your farm, personal, and operational data.",
 };
 
 const SECTIONS = [
@@ -21,7 +21,7 @@ export default function PrivacyPolicyPage() {
   return (
     <LegalPageLayout
       title="Privacy Policy"
-      subtitle="How Khetivo Technologies Pvt. Ltd. collects, processes, and safeguards farmer, field, and operational data across our web and mobile platforms."
+      subtitle="How Altifrost Pvt. Ltd. collects, processes, and safeguards farmer, field, and operational data across our web and mobile platforms."
       lastUpdated="November 30, 2026"
       currentPath="/privacy"
       sections={SECTIONS}
@@ -29,7 +29,7 @@ export default function PrivacyPolicyPage() {
       <section id="overview" className="scroll-mt-24 space-y-3">
         <h2 className="text-lg font-semibold text-[#0C4B32]">1. Overview &amp; Commitment</h2>
         <p>
-          Khetivo Technologies Pvt. Ltd. (&ldquo;Khetivo&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) respects the privacy of every farmer, agronomist, FPO, and farm worker using the Khetivo Farm Management OS web dashboard and mobile application.
+          Altifrost Pvt. Ltd. (&ldquo;Khetivo&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;) respects the privacy of every farmer, agronomist, FPO, and farm worker using the Khetivo Farm Management OS web dashboard and mobile application.
         </p>
         <p>
           Your farm boundaries, crop cycles, soil logs, and mandi financials belong to you. This Privacy Policy explains what information we collect, why we collect it, and how you can control or delete your data in accordance with applicable Indian data protection laws, including the Digital Personal Data Protection Act (DPDPA).
@@ -100,7 +100,7 @@ export default function PrivacyPolicyPage() {
           For privacy questions, data access requests, or grievance redressal, contact our Data Protection &amp; Farmer Support Desk:
         </p>
         <div className="rounded-xl border border-[#DCE6DE] bg-[#F4F8F4] p-4 text-xs space-y-1">
-          <p><strong>Khetivo Technologies Pvt. Ltd.</strong></p>
+          <p><strong>Altifrost Pvt. Ltd.</strong></p>
           <p>
             Email:{" "}
             <a href="mailto:hello@khetivo.com" className="font-medium text-[#0C4B32] underline underline-offset-4">
