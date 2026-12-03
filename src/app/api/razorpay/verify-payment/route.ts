@@ -49,19 +49,20 @@ export async function POST(req: NextRequest) {
     let subscriptionDoc = null;
     let invoiceDoc = null;
     let dbError: string | null = null;
+    const effectiveUserId = userId || userEmail || "guest";
 
-    if (userId) {
+    if (effectiveUserId) {
+      const databases = getServerDatabases();
+      const startDate = new Date().toISOString();
+      const durationDays = billingCycle === "monthly" ? 30 : 365;
+      const renewalDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+
+      // 1. Check or update user subscription
       try {
-        const databases = getServerDatabases();
-        const startDate = new Date().toISOString();
-        const durationDays = billingCycle === "monthly" ? 30 : 365;
-        const renewalDate = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
-
-        // 1. Check or update user subscription
         const existing = await databases.listDocuments(
           APPWRITE_CONFIG.DATABASE_ID,
           APPWRITE_CONFIG.COLLECTIONS.USER_SUBSCRIPTIONS,
-          [Query.equal("userId", userId), Query.limit(1)]
+          [Query.equal("userId", effectiveUserId), Query.limit(1)]
         );
 
         const subPayload = {
@@ -87,14 +88,20 @@ export async function POST(req: NextRequest) {
             APPWRITE_CONFIG.COLLECTIONS.USER_SUBSCRIPTIONS,
             ID.unique(),
             {
-              userId,
+              userId: effectiveUserId,
               acresAllocated: 0,
               ...subPayload,
             }
           );
         }
+      } catch (subErr: any) {
+        const msg = subErr?.message || "Failed to save subscription in database";
+        dbError = msg;
+        console.error("[Appwrite subscription save error]:", msg);
+      }
 
-        // 2. Create official billing tax invoice
+      // 2. Create official billing tax invoice
+      try {
         const invNo = `KH-RZP-${Date.now().toString().slice(-6)}`;
         const planLabels: Record<string, string> = {
           starter: "Starter (Free Forever)",
@@ -111,7 +118,7 @@ export async function POST(req: NextRequest) {
           APPWRITE_CONFIG.COLLECTIONS.BILLING_INVOICES,
           ID.unique(),
           {
-            userId,
+            userId: effectiveUserId,
             invoiceNo: invNo,
             date: startDate,
             period: billingCycle === "annual" ? "1 Year Full Access" : "1 Month Full Access",
@@ -121,9 +128,10 @@ export async function POST(req: NextRequest) {
             status: "Paid",
           }
         );
-      } catch (dbErr: any) {
-        dbError = dbErr?.message || "Failed to save subscription in database";
-        console.error("[Appwrite sync after Razorpay payment error]:", dbError);
+      } catch (invErr: any) {
+        const msg = invErr?.message || "Failed to save billing invoice in database";
+        dbError = dbError ? `${dbError}; ${msg}` : msg;
+        console.error("[Appwrite invoice save error]:", msg);
       }
 
       // 3. Send purchased successfully email with invoice (independent of Appwrite DB status)

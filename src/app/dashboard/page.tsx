@@ -620,6 +620,8 @@ export interface CropMasterTemplate {
   name: string;
   varieties: string[];
   variety: string;
+  rootStock?: string;
+  cultivationArea?: string;
   season: "Rabi" | "Kharif" | "Zaid" | "Annual";
   sowingWindow: string;
   durationDays: number;

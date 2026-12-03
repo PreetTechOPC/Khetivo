@@ -168,6 +168,8 @@ export interface CropMasterTemplate {
   name: string;
   varieties: string[];
   variety: string;
+  rootStock?: string;
+  cultivationArea?: string;
   season: "Rabi" | "Kharif" | "Zaid" | "Annual";
   durationDays: number;
   duration: string;
@@ -277,84 +279,87 @@ const INITIAL_CLIENTS: ClientAccount[] = [];
 const INITIAL_PLANS: PlanConfig[] = [
   {
     id: "Free",
-    name: "Free Starter",
+    name: "Starter",
     pricePerYear: 0,
     billingPeriod: "Forever Free",
-    tagline: "Essential farm diary and weather tracking for smallholder growers.",
-    maxFarms: "1 Farm Holding",
-    maxAcreage: "Up to 5 Acres",
-    satelliteRefresh: "Not Included",
-    teamSeats: "1 User Login",
+    tagline: "For individual farmers getting started with digital farm management.",
+    maxFarms: "1 Farm Location",
+    maxAcreage: "1 Store",
+    satelliteRefresh: "Real-time Farm Weather",
+    teamSeats: "Up to 2 Team Members",
     features: [
-      "1 Farm Holding registration",
-      "Hyper-local GPS 5-day weather forecast",
-      "Manual task checklist & farm diary",
-      "Standard APMC Mandi daily closing rate",
-      "Community agronomy FAQ library",
+      "1 farm location",
+      "1 store",
+      "Farm dashboard",
+      "Real-time farm weather",
+      "Basic stats & financials",
+      "Up to 2 team members",
     ],
     activeSubscribers: 0,
     badgeColor: "bg-gray-100 text-gray-800",
   },
   {
     id: "Basic",
-    name: "Basic Grower",
-    pricePerYear: 699,
-    billingPeriod: "₹699 / Year",
-    tagline: "Affordable precision tracking for progressive family farms.",
-    maxFarms: "Up to 2 Farms",
-    maxAcreage: "Up to 25 Acres",
-    satelliteRefresh: "Every 15 Days",
-    teamSeats: "2 User Logins",
+    name: "Pro",
+    pricePerYear: 2999,
+    billingPeriod: "₹2,999 / Year",
+    tagline: "For farmers managing a growing operation.",
+    maxFarms: "Up to 2 Farm Locations",
+    maxAcreage: "Up to 4 Stores",
+    satelliteRefresh: "Advisory & Alerts",
+    teamSeats: "Up to 5 Members",
     features: [
-      "Up to 2 Farm Holdings",
-      "Hyper-local anti-drift spray advisory",
-      "Tractor & equipment service log book",
-      "Seeds & fertilizer stock ledger",
-      "Automated WhatsApp frost alerts",
-      "Mandi closing price SMS alert",
+      "Up to 2 farm locations",
+      "Up to 4 stores",
+      "Farm dashboard and farm-wise view",
+      "Advisory & alerts",
+      "Real-time farm weather",
+      "Task assignments and status tracking",
+      "Complete inventory with low-stock & 90-day expiry alerts",
     ],
     activeSubscribers: 0,
     badgeColor: "bg-blue-50 text-blue-800 border border-blue-200",
   },
   {
     id: "Pro",
-    name: "Farm Pro",
-    pricePerYear: 1499,
-    billingPeriod: "₹1,499 / Year",
-    tagline: "Satellite NDVI crop monitoring & PAU disease protocols for commercial growers.",
-    maxFarms: "Up to 5 Farms",
-    maxAcreage: "Up to 100 Acres",
-    satelliteRefresh: "Every 5 Days (Sentinel-2)",
-    teamSeats: "5 User Logins",
+    name: "Prime",
+    pricePerYear: 7999,
+    billingPeriod: "₹7,999 / Year",
+    tagline: "For commercial farms and multi-farm operators.",
+    maxFarms: "Up to 5 Farm Locations",
+    maxAcreage: "Up to 10 Stores",
+    satelliteRefresh: "All Core Khetivo Modules",
+    teamSeats: "Advanced Team & Workforce",
     features: [
-      "Up to 5 Farm Holdings (100 Acres)",
-      "Sentinel-2 cloud-filtered NDVI biomass layer",
-      "PAU-verified chemical spray calculator",
-      "Full team workforce role management",
-      "Production, expense & P&L stats",
-      "Priority 24/7 agronomist phone helpline",
-      "10% discount on on-site field visits",
+      "Up to 5 farm locations",
+      "Up to 10 stores",
+      "All core Khetivo modules",
+      "Advanced farm-wise and consolidated analytics",
+      "Detailed financial, production and input reports",
+      "Equipment and machinery management",
+      "Advanced team and workforce management",
     ],
     activeSubscribers: 0,
     badgeColor: "bg-emerald-50 text-emerald-800 border border-emerald-200",
   },
   {
     id: "Enterprise",
-    name: "Estate Enterprise",
-    pricePerYear: 4999,
-    billingPeriod: "₹4,999 / Year",
-    tagline: "Comprehensive sensor monitoring & dedicated agronomist partnership for large estates and FPOs.",
-    maxFarms: "Unlimited Farms",
-    maxAcreage: "Unlimited Acreage",
-    satelliteRefresh: "Sentinel-2 + Planet High-Res",
-    teamSeats: "Unlimited Team Members",
+    name: "Enterprise Agri",
+    pricePerYear: 0,
+    billingPeriod: "Custom Pricing",
+    tagline: "For large farms, corporate agriculture and complex operations.",
+    maxFarms: "Custom Farm & Store Limits",
+    maxAcreage: "Custom Limits",
+    satelliteRefresh: "IoT & AI Diagnosis (Coming Soon)",
+    teamSeats: "Custom Team Size & Roles",
     features: [
-      "Unlimited Farm Holdings & Acreage",
-      "Solar tubewell IoT sensors & cutoff relay",
-      "Dedicated senior PAU agronomist assigned",
-      "Custom GST mandi billing & audit exports",
-      "Free 2 physical field visits per harvest cycle",
-      "Direct API integrations & custom reporting",
+      "Custom farm and store limits",
+      "Custom team size, roles and permissions",
+      "Customized modules, reports and workflows",
+      "Dedicated Relationship Manager & Agronomist",
+      "Customized onboarding and support",
+      "Coming soon: AI-powered image-based diagnosis",
+      "Coming soon: IoT and smart-farming integrations",
     ],
     activeSubscribers: 0,
     badgeColor: "bg-purple-50 text-purple-800 border border-purple-200",
@@ -467,7 +472,7 @@ export default function AdminPage() {
       const sessionData = {
         authenticated: true,
         email: match.email,
-        name: "Dr. Amanpreet Singh",
+        name: "Admin",
         role: "Superadmin",
         loginTime: new Date().toISOString(),
       };
@@ -496,6 +501,8 @@ export default function AdminPage() {
 
   // 1 & 2: Clients & Farm Onboarding State
   const [clients, setClients] = useState<ClientAccount[]>(INITIAL_CLIENTS);
+  const [liveTotalRevenue, setLiveTotalRevenue] = useState<number>(0);
+  const [livePaidInvoicesCount, setLivePaidInvoicesCount] = useState<number>(0);
   const [clientSearch, setClientSearch] = useState("");
   const [clientPlanFilter, setClientPlanFilter] = useState("all");
   const [clientStatusFilter, setClientStatusFilter] = useState("all");
@@ -550,6 +557,8 @@ export default function AdminPage() {
   const [editingCropId, setEditingCropId] = useState<string | null>(null);
   const [newCropName, setNewCropName] = useState("");
   const [newCropVariety, setNewCropVariety] = useState("");
+  const [newCropRootStock, setNewCropRootStock] = useState("");
+  const [newCropCultivationArea, setNewCropCultivationArea] = useState("");
   const [newCropVarieties, setNewCropVarieties] = useState("");
   const [newCropSeason, setNewCropSeason] = useState<"Rabi" | "Kharif" | "Zaid" | "Annual">("Rabi");
   const [newCropDuration, setNewCropDuration] = useState(120);
@@ -726,6 +735,21 @@ export default function AdminPage() {
           fetch("/api/appwrite/advisories?all=true").catch(() => null),
         ]);
 
+        // Process live invoices / revenue from Appwrite Cloud
+        const userLatestInvoiceMap = new Map<string, any>();
+        if (invoicesRes && invoicesRes.ok) {
+          const invData = await invoicesRes.json();
+          const invList = Array.isArray(invData?.invoices) ? invData.invoices : Array.isArray(invData) ? invData : [];
+          const totalRev = invList.reduce((sum: number, inv: any) => sum + (Number(inv.amount) || 0), 0);
+          setLiveTotalRevenue(totalRev);
+          setLivePaidInvoicesCount(invList.length);
+          invList.forEach((inv: any) => {
+            if (inv.userId && !userLatestInvoiceMap.has(inv.userId)) {
+              userLatestInvoiceMap.set(inv.userId, inv);
+            }
+          });
+        }
+
         // Process live advisories / broadcasts from Appwrite Cloud
         if (advisoriesRes && advisoriesRes.ok) {
           const advData = await advisoriesRes.json();
@@ -743,7 +767,7 @@ export default function AdminPage() {
               actionPrescription: a.actionPrescription,
               channels: ["In-App Banner", "SMS / WhatsApp"],
               dispatchedAt: a.dispatchedAt ? new Date(a.dispatchedAt).toLocaleDateString("en-IN") : "Recent",
-              dispatchedBy: a.dispatchedBy || "Dr. Amanpreet Singh",
+              dispatchedBy: a.dispatchedBy || "Admin",
               matchedFarmersCount: 1,
               matchedAcreage: 20,
               status: a.isActive !== false ? "Active" : "Expired",
@@ -849,20 +873,35 @@ export default function AdminPage() {
                     ? primaryFarm.name.replace(/ Farm| Holding/i, "") + " (Farmer)"
                     : primaryFarm.name;
 
+                const latestInv = userLatestInvoiceMap.get(uid);
+                const rawPlanName = String(latestInv?.planName || "").toLowerCase();
+                const resolvedPlan: SubscriptionTier = rawPlanName.includes("enterprise")
+                  ? "Enterprise"
+                  : rawPlanName.includes("pro") || rawPlanName.includes("prime")
+                  ? "Pro"
+                  : rawPlanName.includes("basic")
+                  ? "Basic"
+                  : "Free";
+                const resolvedRenewal = latestInv?.date
+                  ? new Date(new Date(latestInv.date).getTime() + 365 * 24 * 60 * 60 * 1000)
+                      .toISOString()
+                      .split("T")[0]
+                  : "—";
+
                 return {
                   id: `client-${uid}`,
                   name: clientName || `Farmer ${idx + 1}`,
-                  phone: "+91 98140" + Math.floor(10000 + Math.random() * 90000),
+                  phone: primaryFarm.phone || "—",
                   email: `${uid.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()}@farmer.khetivo.com`,
-                  district: primaryFarm.district || "Ludhiana",
-                  state: primaryFarm.state || "Punjab",
-                  plan: "Pro" as SubscriptionTier,
+                  district: primaryFarm.district || "—",
+                  state: primaryFarm.state || "—",
+                  plan: resolvedPlan,
                   status: "Active" as AccountStatus,
                   farms: mappedHoldingList,
                   totalAcreage: totalAcres,
                   areaUnit: primaryFarm.areaUnit || "Acres",
-                  joinedDate: primaryFarm.$createdAt ? primaryFarm.$createdAt.split("T")[0] : "2026-01-15",
-                  renewalDate: "2027-01-15",
+                  joinedDate: primaryFarm.$createdAt ? primaryFarm.$createdAt.split("T")[0] : "—",
+                  renewalDate: resolvedRenewal,
                   primaryCrop: primaryFarm.cropTemplate || "Multi-Crop",
                   mandi: primaryFarm.district ? `${primaryFarm.district} Mandi` : "APMC Mandi",
                 };
@@ -957,6 +996,8 @@ export default function AdminPage() {
     };
 
     fetchLiveRealtimeAdminData();
+    const pollInterval = setInterval(fetchLiveRealtimeAdminData, 15000);
+    return () => clearInterval(pollInterval);
 
     const handleStorageChange = (e: StorageEvent) => {
       if (!e.key || !e.newValue) return;
@@ -1440,14 +1481,16 @@ export default function AdminPage() {
     setEditingCropId(null);
     setNewCropName("");
     setNewCropVariety("");
+    setNewCropRootStock("");
+    setNewCropCultivationArea("");
     setNewCropVarieties("");
     setNewCropSeason("Rabi");
     setNewCropDuration(120);
     setNewCropDefaultSoil(SOIL_TYPES[0]);
     setNewCropDefaultIrrigation(IRRIGATION_TYPES[0]);
     setNewCropBadge("Punjab & Haryana Standard");
-    setNewCropSowing("25 Oct – 15 Nov (Rabi)");
-    setNewCropYield("22 – 25 Qtl/Acre");
+    setNewCropSowing("");
+    setNewCropYield("");
     setNewCropMoistureThreshold(35);
     setNewCropStages("");
     setNewCropDiseases("Yellow Rust, Foliar Blight");
@@ -1473,6 +1516,8 @@ export default function AdminPage() {
     setEditingCropId(crop.id);
     setNewCropName(crop.name || crop.cropName);
     setNewCropVariety(crop.variety || crop.varieties[0] || "");
+    setNewCropRootStock(crop.rootStock || "");
+    setNewCropCultivationArea(crop.cultivationArea || "");
     setNewCropVarieties(crop.varieties.join(", "));
     setNewCropSeason(crop.season || "Rabi");
     setNewCropDuration(crop.durationDays || parseInt(crop.duration) || 120);
@@ -1544,6 +1589,8 @@ export default function AdminPage() {
       name: newCropName.trim(),
       varieties: varList,
       variety: primaryVar,
+      rootStock: newCropRootStock.trim(),
+      cultivationArea: newCropCultivationArea.trim(),
       durationDays: Number(newCropDuration) || 120,
       duration: `${Number(newCropDuration) || 120} Days`,
       sowingWindow: newCropSowing.trim() || "Seasonal Window",
@@ -1612,7 +1659,7 @@ export default function AdminPage() {
     const auditEntry: AuditLogEntry = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleString(),
-      actor: "Dr. Amanpreet Singh",
+      actor: "Admin",
       action: editingCropId ? "CROP_TEMPLATE_UPDATED" : "CROP_TEMPLATE_CREATED",
       entity: `${cropTemplate.cropName} (${cropTemplate.variety}) [${cropTemplate.growthTimeline.length} Stages]`,
       status: "Success",
@@ -1723,7 +1770,7 @@ export default function AdminPage() {
         hour: "2-digit",
         minute: "2-digit",
       }),
-      dispatchedBy: "Dr. Amanpreet Singh (Superadmin)",
+      dispatchedBy: "Admin (Superadmin)",
       matchedFarmersCount: broadcastMatchingClients.length,
       matchedAcreage: broadcastMatchedAcreage,
       status: "Active",
@@ -2300,7 +2347,7 @@ export default function AdminPage() {
                   AD
                 </div>
                 <div className="truncate text-xs">
-                  <div className="font-bold text-[#26352D] truncate">Dr. Amanpreet Singh</div>
+                  <div className="font-bold text-[#26352D] truncate">Admin</div>
                   <div className="text-[10px] text-[#55685D] truncate">Superadmin</div>
                 </div>
               </div>
@@ -2370,7 +2417,7 @@ export default function AdminPage() {
             <div className="flex items-center gap-2.5">
               <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F4F8F4] border border-[#DCE6DE] text-xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="font-semibold text-[#0C4B32]">Dr. Amanpreet</span>
+                <span className="font-semibold text-[#0C4B32]">Admin</span>
                 <span className="text-[10px] text-[#55685D] bg-white px-1.5 py-0.5 rounded border border-[#DCE6DE] font-medium">Superadmin</span>
               </div>
 
@@ -2396,7 +2443,7 @@ export default function AdminPage() {
                 <div className="bg-gradient-to-r from-[#F4F8F4] via-[#F8FAF8] to-white p-5 rounded-2xl border border-[#DCE6DE] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <h2 className="text-base sm:text-lg font-bold text-[#26352D]">
-                      Welcome back, Dr. Amanpreet Singh
+                      Welcome back, Admin
                     </h2>
                     <p className="text-xs text-[#55685D]">
                       Platform is running smoothly across Punjab & Haryana APMC mandis. You have{" "}
@@ -2464,9 +2511,11 @@ export default function AdminPage() {
                         <Receipt className="w-4 h-4" />
                       </div>
                     </div>
-                    <div className="text-2xl font-bold text-[#26352D]">₹{monthlyRevenue.toLocaleString()}</div>
+                    <div className="text-2xl font-bold text-[#26352D]">
+                      ₹{liveTotalRevenue.toLocaleString("en-IN")}
+                    </div>
                     <p className="text-[11px] text-[#55685D]">
-                      {basicClients + proClients + enterpriseClients} Paid Subscriptions
+                      {livePaidInvoicesCount} Paid Subscriptions
                     </p>
                   </div>
 
@@ -3717,12 +3766,12 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <div className="text-2xl font-bold text-[#0C4B32]">
-                      ₹{monthlyRevenue.toLocaleString("en-IN")}
+                      ₹{liveTotalRevenue.toLocaleString("en-IN")}
                     </div>
                     <p className="text-[11px] text-[#55685D] flex items-center justify-between pt-1 border-t border-[#F0F4F1]">
-                      <span>ARR: ₹{(monthlyRevenue * 12).toLocaleString("en-IN")}</span>
+                      <span>ARR: ₹{(liveTotalRevenue * 12).toLocaleString("en-IN")}</span>
                       <span className="font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                        +22.5%
+                        {livePaidInvoicesCount} Paid
                       </span>
                     </p>
                   </div>
@@ -3945,50 +3994,44 @@ export default function AdminPage() {
                         </p>
                       </div>
                       <span className="text-xs font-bold text-[#0C4B32]">
-                        {totalAcreage} Total Acres
+                        {Number(totalAcreage.toFixed(1)).toLocaleString("en-IN")} Total Acres
                       </span>
                     </div>
 
                     <div className="space-y-3 text-xs pt-1">
-                      <div>
-                        <div className="flex justify-between font-semibold pb-1">
-                          <span className="text-[#26352D]">Ludhiana & Khanna Belt (Punjab)</span>
-                          <span className="text-[#55685D]">155 Acres (38%)</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                          <div className="h-full bg-[#0C4B32] rounded-full" style={{ width: "38%" }} />
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between font-semibold pb-1">
-                          <span className="text-[#26352D]">Karnal & GT Road Belt (Haryana)</span>
-                          <span className="text-[#55685D]">140 Acres (35%)</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                          <div className="h-full bg-[#278449] rounded-full" style={{ width: "35%" }} />
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between font-semibold pb-1">
-                          <span className="text-[#26352D]">Fazilka & Abohar Orchards (Punjab)</span>
-                          <span className="text-[#55685D]">95 Acres (24%)</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                          <div className="h-full bg-amber-500 rounded-full" style={{ width: "24%" }} />
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between font-semibold pb-1">
-                          <span className="text-[#26352D]">Sangrur Agro Basin (Punjab)</span>
-                          <span className="text-[#55685D]">85 Acres (21%)</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
-                          <div className="h-full bg-purple-600 rounded-full" style={{ width: "21%" }} />
-                        </div>
-                      </div>
+                      {(() => {
+                        const regionMap = new Map<string, number>();
+                        clients.forEach((c) => {
+                          const label = [c.district, c.state].filter((v) => v && v !== "—").join(", ") || "Other Regions";
+                          regionMap.set(label, (regionMap.get(label) || 0) + c.totalAcreage);
+                        });
+                        const sortedRegions = Array.from(regionMap.entries())
+                          .sort((a, b) => b[1] - a[1])
+                          .slice(0, 4);
+                        const barColors = ["bg-[#0C4B32]", "bg-[#278449]", "bg-amber-500", "bg-purple-600"];
+                        if (sortedRegions.length === 0) {
+                          return <p className="text-xs text-[#55685D] py-4 text-center">No regional acreage data yet.</p>;
+                        }
+                        return sortedRegions.map(([region, acres], idx) => {
+                          const pct = totalAcreage > 0 ? Math.round((acres / totalAcreage) * 100) : 0;
+                          return (
+                            <div key={region}>
+                              <div className="flex justify-between font-semibold pb-1">
+                                <span className="text-[#26352D]">{region}</span>
+                                <span className="text-[#55685D]">
+                                  {Number(acres.toFixed(1)).toLocaleString("en-IN")} Acres ({pct}%)
+                                </span>
+                              </div>
+                              <div className="h-2 rounded-full bg-gray-100 overflow-hidden">
+                                <div
+                                  className={`h-full ${barColors[idx % barColors.length]} rounded-full`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
                     </div>
                   </div>
 
@@ -4815,7 +4858,7 @@ export default function AdminPage() {
                     if (!ticketReplyInput.trim()) return;
                     const replyText = ticketReplyInput.trim();
                     const newMsg = {
-                      sender: "Dr. Amanpreet Singh (PAU)",
+                      sender: "Admin (PAU)",
                       text: replyText,
                       time: "Just now",
                     };
@@ -4837,7 +4880,7 @@ export default function AdminPage() {
                           id: selectedTicketModal.id,
                           status: "In Progress",
                           resolution: replyText,
-                          assignedAgronomist: "Dr. Amanpreet Singh (PAU)",
+                          assignedAgronomist: "Admin (PAU)",
                         }),
                       }).catch((e) => console.warn("Appwrite update ticket error:", e));
                     }
@@ -5203,17 +5246,30 @@ export default function AdminPage() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-[#26352D] mb-1">
+                        Variety
+                      </label>
+                      <input
+                        type="text"
+                        value={newCropVariety}
+                        onChange={(e) => setNewCropVariety(e.target.value)}
+                        placeholder="e.g. HD 2967, Gala"
+                        className="w-full px-3 py-2 bg-[#FBFDFB] rounded-xl border border-[#DCE6DE] focus:border-[#0C4B32] outline-none text-[#26352D]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#26352D] mb-1">
                         Root Stock/ Seed Type
                       </label>
                       <select
                         value={
-                          ["HyBrid Seed", "MM9", "M111", "G969", "Seed Ling"].includes(newCropVariety)
-                            ? newCropVariety
-                            : newCropVariety === ""
+                          ["HyBrid Seed", "MM9", "M111", "G969", "Seed Ling"].includes(newCropRootStock)
+                            ? newCropRootStock
+                            : newCropRootStock === ""
                             ? ""
                             : "Others"
                         }
-                        onChange={(e) => setNewCropVariety(e.target.value)}
+                        onChange={(e) => setNewCropRootStock(e.target.value)}
                         className="w-full px-3 py-2 bg-[#FBFDFB] rounded-xl border border-[#DCE6DE] focus:border-[#0C4B32] outline-none text-[#26352D] font-medium cursor-pointer"
                       >
                         <option value="" disabled>
@@ -5226,12 +5282,12 @@ export default function AdminPage() {
                         <option value="Seed Ling">Seed Ling</option>
                         <option value="Others">Others</option>
                       </select>
-                      {newCropVariety !== "" &&
-                        !["HyBrid Seed", "MM9", "M111", "G969", "Seed Ling"].includes(newCropVariety) && (
+                      {newCropRootStock !== "" &&
+                        !["HyBrid Seed", "MM9", "M111", "G969", "Seed Ling"].includes(newCropRootStock) && (
                           <input
                             type="text"
-                            value={newCropVariety === "Others" ? "" : newCropVariety}
-                            onChange={(e) => setNewCropVariety(e.target.value || "Others")}
+                            value={newCropRootStock === "Others" ? "" : newCropRootStock}
+                            onChange={(e) => setNewCropRootStock(e.target.value || "Others")}
                             placeholder="Enter Root Stock / Seed Type manually"
                             className="w-full mt-2 px-3 py-2 bg-[#FBFDFB] rounded-xl border border-[#DCE6DE] focus:border-[#0C4B32] outline-none text-[#26352D]"
                           />
@@ -5254,7 +5310,7 @@ export default function AdminPage() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-[#26352D] mb-1">
-                        Plantation Window / Sowing Window
+                        Plantation / Sowing Window
                       </label>
                       <input
                         type="text"
@@ -5267,13 +5323,26 @@ export default function AdminPage() {
 
                     <div>
                       <label className="block text-[11px] font-semibold text-[#26352D] mb-1">
-                        Expected Yield
+                        Plantation / Sowing Date
                       </label>
                       <input
                         type="text"
                         value={newCropYield}
                         onChange={(e) => setNewCropYield(e.target.value)}
                         placeholder="e.g. 22 – 25 Qtl/Acre"
+                        className="w-full px-3 py-2 bg-[#FBFDFB] rounded-xl border border-[#DCE6DE] focus:border-[#0C4B32] outline-none text-[#26352D]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#26352D] mb-1">
+                        Cultivation area
+                      </label>
+                      <input
+                        type="text"
+                        value={newCropCultivationArea}
+                        onChange={(e) => setNewCropCultivationArea(e.target.value)}
+                        placeholder="example Nali, Acres, Bigha"
                         className="w-full px-3 py-2 bg-[#FBFDFB] rounded-xl border border-[#DCE6DE] focus:border-[#0C4B32] outline-none text-[#26352D]"
                       />
                     </div>
@@ -5933,7 +6002,7 @@ export default function AdminPage() {
                 >
                   <option value="Dr. Harpreet Singh (PAU)">Dr. Harpreet Singh (PAU Entomology Specialist)</option>
                   <option value="Dr. Gurmeet Kaur (PAU)">Dr. Gurmeet Kaur (PAU Pathology & Soil)</option>
-                  <option value="Dr. Amanpreet Singh">Dr. Amanpreet Singh (Chief Agronomist)</option>
+                  <option value="Admin">Admin (Chief Agronomist)</option>
                   <option value="Er. Baldev Singh (IoT)">Er. Baldev Singh (Drip & IoT Engineer)</option>
                   <option value="Pending Assignment">Pending Assignment</option>
                 </select>
