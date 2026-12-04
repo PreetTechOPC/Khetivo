@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-// Target launch date: Dec 4, 2026 12:30 (IST)
-const LAUNCH_TIMESTAMP = new Date("2026-12-04T12:30:00+05:30").getTime();
+// Target launch date: Dec 4, 2026 13:30 (IST)
+const LAUNCH_TIMESTAMP = new Date("2026-12-04T13:30:00+05:30").getTime();
 
 interface TimeLeft {
   days: number;
