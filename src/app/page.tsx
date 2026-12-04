@@ -1803,7 +1803,8 @@ export default function Home() {
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   {/* Google Play Store Badge */}
                   <a
-                    href="#download"
+                    href="/application-a275e69b-f1ed-4339-b35d-09b5696b8227.apk"
+                    download="Khetivo.apk"
                     className="inline-flex items-center gap-3 px-4 py-2 rounded-xl bg-black hover:bg-black/80 border border-white/20 transition-all shadow-md group cursor-pointer"
                   >
                     <svg className="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none">
