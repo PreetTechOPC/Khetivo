@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { GateLoader } from "@/components/GateLoader";
 import {
   Sprout,
   Wheat,
@@ -717,7 +716,6 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text)] flex flex-col selection:bg-[#C6E2D0] selection:text-[#0C4B32]">
-      <GateLoader />
       {/* ========================================================================= */}
       {/* 1. TOP ANNOUNCEMENT BANNER                                                */}
       {/* ========================================================================= */}
