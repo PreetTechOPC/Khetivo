@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Eye, EyeOff, Menu, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Menu, X } from "lucide-react";
 import { getCurrentUserId } from "@/lib/currentSession";
 import { findUserByIdentifier, saveRegisteredUser } from "@/lib/authStore";
 
@@ -211,6 +211,9 @@ export default function PricingPage() {
       return;
     }
 
+    router.push(`/checkout?plan=${plan.id}`);
+    return;
+
     try {
       setLoadingPlanId(plan.id);
       const loaded = await loadRazorpayScript();
@@ -388,7 +391,6 @@ export default function PricingPage() {
       {/* Top Announcement Banner */}
       <div className="bg-[#0C4B32] text-white text-xs py-2 px-4 text-center font-medium border-b border-[#278449]/40 flex items-center justify-center gap-2">
         <span className="inline-flex items-center gap-1.5 bg-[#278449] text-white px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide">
-          <Sparkles className="w-3 h-3 text-[#F9B21B]" />
           KHARIF &amp; RABI 2026-27 ADVISORY LIVE
         </span>
         <span className="hidden sm:inline text-white/90">

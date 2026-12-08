@@ -74,8 +74,9 @@ export const metadata: Metadata = {
     images: ["/logo-khetivo-cropped.png"],
   },
   icons: {
-    icon: "/logo-icon.png",
-    apple: "/logo-icon.png",
+    icon: "/favicon.png",
+    shortcut: "/favicon.png",
+    apple: "/favicon.png",
   },
   verification: {
     google: "FZXBxzEmDVx6yIYqTywA-27GJmGcUzJZXkdfoEcdTn4",

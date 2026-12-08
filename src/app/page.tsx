@@ -28,7 +28,6 @@ import {
   Menu,
   Eye,
   EyeOff,
-  Sparkles,
   AlertTriangle,
   TrendingDown,
   ShieldAlert,

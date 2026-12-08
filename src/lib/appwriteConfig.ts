@@ -37,6 +37,7 @@ export const APPWRITE_CONFIG = {
     AUDIT_REPORTS: process.env.NEXT_PUBLIC_APPWRITE_COL_AUDIT_REPORTS || "audit_reports",
     SENSOR_TELEMETRY: process.env.NEXT_PUBLIC_APPWRITE_COL_SENSOR_TELEMETRY || "sensor_telemetry",
     ADMIN_AUDIT_LOGS: process.env.NEXT_PUBLIC_APPWRITE_COL_ADMIN_AUDIT_LOGS || "admin_audit_logs",
+    COUPON_CODES: process.env.NEXT_PUBLIC_APPWRITE_COL_COUPON_CODES || "coupon_codes",
   },
 } as const;
 

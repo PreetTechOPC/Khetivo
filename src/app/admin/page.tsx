@@ -40,7 +40,6 @@ import {
   Calendar,
   CreditCard,
   Building2,
-  Sparkles,
   Layers,
   Sprout,
   Receipt,
@@ -64,7 +63,13 @@ import {
   Printer,
   Send,
   Megaphone,
+  Tag,
 } from "lucide-react";
+import {
+  CouponCode,
+  getCoupons,
+  saveCoupons,
+} from "@/lib/couponStore";
 
 // =========================================================================
 // 8 CORE ADMIN FEATURE TABS
@@ -78,6 +83,7 @@ export type AdminTab =
   | "field-visits"  // Field Visits & Lead Pipeline
   | "support"       // 5. Support Ticket Management
   | "plans"         // 3. Plan Management (Free, Basic, Pro, Enterprise)
+  | "coupons"       // Discount Coupon Codes
   | "analytics"     // 6. Platform Analytics
   | "roles"         // 7. Role-Based Admin Access
   | "audit";        // 8. Data Backup & Audit Logs
@@ -439,6 +445,7 @@ export default function AdminPage() {
   const [adminAuthError, setAdminAuthError] = useState<string>("");
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [adminAuthLoading, setAdminAuthLoading] = useState<boolean>(false);
+  const [adminEntering, setAdminEntering] = useState<boolean>(false);
 
   // Check persisted admin session on mount
   useEffect(() => {
@@ -462,34 +469,39 @@ export default function AdminPage() {
     const email = adminEmailInput.trim().toLowerCase();
     const pass = adminPasswordInput.trim();
 
-    // Default admin credentials: admin@gmail.com / admin123 (also accepts admin@khetivo.com / khetivo@2026)
-    const validCredentials = [
-      { email: "admin@gmail.com", pass: "admin123" },
-      { email: "admin@khetivo.com", pass: "khetivo@2026" },
-      { email: "amanpreet@khetivo.com", pass: "admin123" },
-    ];
-
-    const match = validCredentials.find(
-      (c) => c.email.toLowerCase() === email && c.pass === pass
-    );
-
-    if (match) {
-      const sessionData = {
-        authenticated: true,
-        email: match.email,
-        name: "Admin",
-        role: "Superadmin",
-        loginTime: new Date().toISOString(),
-      };
-      localStorage.setItem("khetivo_admin_session", JSON.stringify(sessionData));
-      setIsAdminAuthenticated(true);
-      setAdminAuthLoading(false);
-    } else {
-      setTimeout(() => {
-        setAdminAuthError("Invalid Gmail/Email or Password. Please verify your credentials.");
+    fetch("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: pass }),
+    })
+      .then((res) => res.json().then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (ok && data?.success) {
+          const sessionData = {
+            authenticated: true,
+            email: data.email || email,
+            name: "Admin",
+            role: "Superadmin",
+            loginTime: new Date().toISOString(),
+          };
+          localStorage.setItem("khetivo_admin_session", JSON.stringify(sessionData));
+          setAdminEntering(true);
+          setTimeout(() => {
+            setIsAdminAuthenticated(true);
+            setAdminEntering(false);
+          }, 900);
+        } else {
+          setAdminAuthError(
+            data?.message || "Invalid Gmail/Email or Password. Please verify your credentials."
+          );
+        }
+      })
+      .catch(() => {
+        setAdminAuthError("Unable to verify admin credentials. Please try again.");
+      })
+      .finally(() => {
         setAdminAuthLoading(false);
-      }, 400);
-    }
+      });
   };
 
   const handleAdminLogout = () => {
@@ -502,6 +514,90 @@ export default function AdminPage() {
   };
 
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [coupons, setCoupons] = useState<CouponCode[]>([]);
+  const [newCouponCode, setNewCouponCode] = useState("");
+  const [newCouponType, setNewCouponType] = useState<"percent" | "flat">("percent");
+  const [newCouponValue, setNewCouponValue] = useState("");
+  const [couponFormError, setCouponFormError] = useState("");
+
+  useEffect(() => {
+    setCoupons(getCoupons());
+    fetch("/api/appwrite/coupons")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && Array.isArray(data.coupons)) {
+          setCoupons(data.coupons);
+          saveCoupons(data.coupons);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleCreateCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCouponFormError("");
+    const code = newCouponCode.trim().toUpperCase();
+    const val = Number(newCouponValue);
+    if (!code) {
+      setCouponFormError("Please enter a coupon code.");
+      return;
+    }
+    if (!Number.isFinite(val) || val <= 0) {
+      setCouponFormError("Please enter a valid positive discount value.");
+      return;
+    }
+    if (newCouponType === "percent" && val > 100) {
+      setCouponFormError("Percentage discount cannot exceed 100%.");
+      return;
+    }
+    if (coupons.some((c) => c.code.toUpperCase() === code)) {
+      setCouponFormError(`Coupon "${code}" already exists.`);
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/appwrite/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, type: newCouponType, value: val }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        setCouponFormError(data?.message || "Failed to save coupon to database.");
+        return;
+      }
+      const updated = [data.coupon, ...coupons];
+      setCoupons(updated);
+      saveCoupons(updated);
+      setNewCouponCode("");
+      setNewCouponValue("");
+    } catch {
+      setCouponFormError("Network error while creating coupon.");
+    }
+  };
+
+  const handleToggleCoupon = async (id: string) => {
+    const target = coupons.find((c) => c.id === id);
+    if (!target) return;
+    const nextActive = !target.active;
+    const updated = coupons.map((c) => (c.id === id ? { ...c, active: nextActive } : c));
+    setCoupons(updated);
+    saveCoupons(updated);
+    fetch("/api/appwrite/coupons", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, active: nextActive }),
+    }).catch(() => {});
+  };
+
+  const handleDeleteCoupon = async (id: string) => {
+    const updated = coupons.filter((c) => c.id !== id);
+    setCoupons(updated);
+    saveCoupons(updated);
+    fetch(`/api/appwrite/coupons?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }).catch(() => {});
+  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // 1 & 2: Clients & Farm Onboarding State
@@ -1935,6 +2031,25 @@ export default function AdminPage() {
     );
   }
 
+  if (adminEntering) {
+    return (
+      <div className="min-h-screen bg-[#FAFDF9] flex flex-col items-center justify-center p-4">
+        <div className="relative flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full border-4 border-[#DCE6DE] border-t-[#0C4B32] animate-spin" />
+          <div className="absolute w-10 h-10 rounded-full bg-[#E8F3EB] flex items-center justify-center">
+            <ShieldCheck className="w-5 h-5 text-[#0C4B32]" />
+          </div>
+        </div>
+        <h2 className="mt-5 text-base font-bold text-[#0C4B32] tracking-tight">
+          Loading Khetivo Admin Portal...
+        </h2>
+        <p className="mt-1 text-xs text-[#55685D]">
+          Syncing live platform data &amp; controls
+        </p>
+      </div>
+    );
+  }
+
   if (!isAdminAuthenticated) {
     return (
       <div className="min-h-screen bg-[#F4F8F4] flex flex-col justify-center py-12 sm:px-6 lg:px-8 antialiased">
@@ -1960,35 +2075,6 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Default Credentials Helper Card */}
-            <div className="p-3.5 rounded-xl bg-[#FAFCFA] border border-[#DCE6DE] text-xs space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#26352D]">
-                <span>Default Admin Credentials:</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">Demo / Ready</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-[11px] font-mono bg-white p-2.5 rounded-lg border border-[#E5ECE7]">
-                <div>
-                  <div className="text-[10px] text-[#7A8D80] font-sans font-medium">Email / Gmail:</div>
-                  <div className="text-[#0C4B32] font-semibold truncate select-all">admin@gmail.com</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-[#7A8D80] font-sans font-medium">Password:</div>
-                  <div className="text-[#0C4B32] font-semibold truncate select-all">admin123</div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setAdminEmailInput("admin@gmail.com");
-                  setAdminPasswordInput("admin123");
-                  setAdminAuthError("");
-                }}
-                className="w-full text-center text-[11px] font-semibold text-[#0C4B32] hover:text-[#093826] hover:underline cursor-pointer pt-0.5"
-              >
-                Auto-fill Default Credentials
-              </button>
-            </div>
-
             {/* Error Notice */}
             {adminAuthError && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
@@ -2008,7 +2094,7 @@ export default function AdminPage() {
                     required
                     value={adminEmailInput}
                     onChange={(e) => setAdminEmailInput(e.target.value)}
-                    placeholder="e.g. admin@gmail.com"
+                    placeholder="Enter admin email"
                     className="w-full px-3.5 py-2.5 text-xs text-[#26352D] rounded-xl border border-[#DCE6DE] bg-white outline-none focus:border-[#0C4B32] shadow-2xs"
                   />
                 </div>
@@ -2057,15 +2143,6 @@ export default function AdminPage() {
                 )}
               </button>
             </form>
-
-            <div className="pt-2 border-t border-[#F0F4F1] text-center">
-              <Link
-                href="/dashboard"
-                className="text-xs font-semibold text-[#55685D] hover:text-[#0C4B32] transition-colors"
-              >
-                ← Return to Farmer Dashboard
-              </Link>
-            </div>
           </div>
         </div>
       </div>
@@ -2288,6 +2365,29 @@ export default function AdminPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    setActiveTab("coupons");
+                    setSidebarOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left ${activeTab === "coupons"
+                      ? "bg-[#0C4B32] text-white shadow-xs"
+                      : "text-[#55685D] hover:text-[#0C4B32] hover:bg-[#F4F8F4]"
+                    }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Tag className="w-4 h-4 shrink-0" />
+                    <span>Coupon Codes</span>
+                  </span>
+                  <span
+                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${activeTab === "coupons" ? "bg-white/20 text-white" : "bg-[#E7F3EB] text-[#0C4B32]"
+                      }`}
+                  >
+                    {coupons.filter((c) => c.active).length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
                     setActiveTab("analytics");
                     setSidebarOpen(false);
                   }}
@@ -2396,6 +2496,7 @@ export default function AdminPage() {
                   {activeTab === "overview" && "Overview"}
                   {activeTab === "clients" && "Farmers & Farms"}
                   {activeTab === "plans" && "Subscription Plans"}
+                  {activeTab === "coupons" && "Coupon Codes"}
                   {activeTab === "crops" && "Crop Templates"}
                   {activeTab === "broadcasts" && "Advisories & Alerts"}
                   {activeTab === "field-visits" && "Field Visits"}
@@ -2408,6 +2509,7 @@ export default function AdminPage() {
                   {activeTab === "overview" && "Platform summary, key indicators, and immediate actions"}
                   {activeTab === "clients" && "View and manage registered farmers and farm details"}
                   {activeTab === "plans" && "Plan pricing, farm limits, and included features"}
+                  {activeTab === "coupons" && "Create and manage discount coupon codes for subscription checkout"}
                   {activeTab === "crops" && "Manage crop details, growth stages, and farming advice"}
                   {activeTab === "broadcasts" && "Send farm advisories and weather warnings to farmers"}
                   {activeTab === "field-visits" && "Manage field visit requests and assign field officers"}
@@ -2935,6 +3037,145 @@ export default function AdminPage() {
             {/* ========================================================================= */}
             {/* 3. PLAN MANAGEMENT: FREE, BASIC, PRO, ENTERPRISE                          */}
             {/* ========================================================================= */}
+            {activeTab === "coupons" && (
+              <div className="space-y-6">
+                <div className="bg-white border border-[#DCE6DE] rounded-2xl p-6 shadow-xs">
+                  <h3 className="text-base font-bold text-[#0C4B32] mb-1">
+                    Create New Coupon Code
+                  </h3>
+                  <p className="text-xs text-[#55685D] mb-4">
+                    Coupons created here can be applied immediately on the subscription checkout page.
+                  </p>
+                  <form
+                    onSubmit={handleCreateCoupon}
+                    className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+                  >
+                    <div>
+                      <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                        Coupon Code
+                      </label>
+                      <input
+                        type="text"
+                        value={newCouponCode}
+                        onChange={(e) => setNewCouponCode(e.target.value)}
+                        placeholder="e.g. HARVEST25"
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-[#DCE6DE] bg-[#FAFDF9] uppercase focus:outline-none focus:ring-2 focus:ring-[#0C4B32]/20 focus:border-[#0C4B32]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                        Discount Type
+                      </label>
+                      <select
+                        value={newCouponType}
+                        onChange={(e) =>
+                          setNewCouponType(e.target.value as "percent" | "flat")
+                        }
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-[#DCE6DE] bg-[#FAFDF9] focus:outline-none focus:ring-2 focus:ring-[#0C4B32]/20 focus:border-[#0C4B32]"
+                      >
+                        <option value="percent">Percentage (%)</option>
+                        <option value="flat">Flat Amount (₹)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#26352D] mb-1">
+                        {newCouponType === "percent" ? "Discount (%)" : "Discount (₹)"}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={newCouponType === "percent" ? 100 : undefined}
+                        value={newCouponValue}
+                        onChange={(e) => setNewCouponValue(e.target.value)}
+                        placeholder={newCouponType === "percent" ? "e.g. 25" : "e.g. 500"}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-[#DCE6DE] bg-[#FAFDF9] focus:outline-none focus:ring-2 focus:ring-[#0C4B32]/20 focus:border-[#0C4B32]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-[#0C4B32] text-white text-xs font-bold hover:bg-[#093A27] transition-colors cursor-pointer"
+                    >
+                      + Create Coupon
+                    </button>
+                  </form>
+                  {couponFormError && (
+                    <p className="mt-2 text-xs font-medium text-red-600">
+                      {couponFormError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="bg-white border border-[#DCE6DE] rounded-2xl p-6 shadow-xs">
+                  <h3 className="text-base font-bold text-[#0C4B32] mb-4">
+                    Active &amp; Saved Coupons ({coupons.length})
+                  </h3>
+                  {coupons.length === 0 ? (
+                    <p className="text-xs text-[#55685D]">No coupons created yet.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-[#DCE6DE] text-[#55685D]">
+                            <th className="py-2.5 px-3 font-semibold">Code</th>
+                            <th className="py-2.5 px-3 font-semibold">Discount</th>
+                            <th className="py-2.5 px-3 font-semibold">Used By</th>
+                            <th className="py-2.5 px-3 font-semibold">Status</th>
+                            <th className="py-2.5 px-3 font-semibold">Created</th>
+                            <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#DCE6DE]/60">
+                          {coupons.map((cpn) => (
+                            <tr key={cpn.id} className="hover:bg-[#FAFDF9]">
+                              <td className="py-3 px-3 font-bold text-[#0C4B32]">
+                                {cpn.code}
+                              </td>
+                              <td className="py-3 px-3 font-medium text-[#26352D]">
+                                {cpn.label}
+                              </td>
+                              <td className="py-3 px-3 font-semibold text-[#0C4B32]">
+                                {cpn.usageCount ?? 0} {(cpn.usageCount ?? 0) === 1 ? "user" : "users"}
+                              </td>
+                              <td className="py-3 px-3">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    cpn.active
+                                      ? "bg-[#E7F3EB] text-[#0C4B32]"
+                                      : "bg-gray-100 text-gray-500"
+                                  }`}
+                                >
+                                  {cpn.active ? "Active" : "Paused"}
+                                </span>
+                              </td>
+                              <td className="py-3 px-3 text-[#55685D]">
+                                {cpn.createdAt}
+                              </td>
+                              <td className="py-3 px-3 text-right space-x-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleCoupon(cpn.id)}
+                                  className="px-2.5 py-1 rounded-lg border border-[#DCE6DE] text-[11px] font-semibold text-[#0C4B32] hover:bg-[#F4F8F4] cursor-pointer"
+                                >
+                                  {cpn.active ? "Pause" : "Activate"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCoupon(cpn.id)}
+                                  className="px-2.5 py-1 rounded-lg border border-red-200 text-[11px] font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {activeTab === "plans" && (
               <div className="space-y-6 animate-in fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#E5ECE7]">
@@ -3814,7 +4055,10 @@ export default function AdminPage() {
                     <p className="text-[11px] text-[#55685D] flex items-center justify-between pt-1 border-t border-[#F0F4F1]">
                       <span>{basicClients + proClients + enterpriseClients} Paid Subscriptions</span>
                       <span className="font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                        94% Retained
+                        {totalClients > 0
+                          ? Math.round(((basicClients + proClients + enterpriseClients) / totalClients) * 100)
+                          : 0}
+                        % Paid
                       </span>
                     </p>
                   </div>
@@ -3828,12 +4072,18 @@ export default function AdminPage() {
                       </div>
                     </div>
                     <div className="text-2xl font-bold text-[#26352D]">
-                      98.2%
+                      {tickets.length > 0
+                        ? `${Math.round(
+                            (tickets.filter((t) => t.status === "Resolved").length /
+                              tickets.length) *
+                              100
+                          )}%`
+                        : "100%"}
                     </div>
                     <p className="text-[11px] text-[#55685D] flex items-center justify-between pt-1 border-t border-[#F0F4F1]">
                       <span>{tickets.length} Queries • {fieldVisits.length} Visits</span>
                       <span className="font-semibold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded">
-                        2.4h Avg
+                        {tickets.filter((t) => t.status !== "Resolved").length} Open
                       </span>
                     </p>
                   </div>
@@ -3846,51 +4096,55 @@ export default function AdminPage() {
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="text-sm font-bold text-[#26352D]">
-                          Monthly Revenue Growth
+                          Live Subscription Breakdown
                         </h3>
                         <p className="text-xs text-[#55685D] mt-0.5">
-                          Inflow over the last 6 months (May – Oct 2026)
+                          Real-time distribution across {totalClients} registered farmers
                         </p>
                       </div>
                       <span className="text-xs font-bold text-[#0C4B32] bg-[#E7F3EB] px-2.5 py-1 rounded-full border border-[#C6E2D0]">
-                        +22.5% Growth
+                        {livePaidInvoicesCount} Paid Invoices
                       </span>
                     </div>
 
-                    {/* Clean Minimal Bar Chart */}
+                    {/* Real-Time Plan Distribution Bar Chart */}
                     <div className="pt-4 pb-2">
                       <div className="h-44 flex items-end justify-between gap-3 sm:gap-6 pt-4 border-b border-[#E5ECE7]">
                         {[
-                          { month: "May", amount: 14.2, label: "₹14k" },
-                          { month: "Jun", amount: 18.9, label: "₹19k" },
-                          { month: "Jul", amount: 24.5, label: "₹25k" },
-                          { month: "Aug", amount: 29.8, label: "₹30k" },
-                          { month: "Sep", amount: 36.2, label: "₹36k" },
-                          { month: "Oct", amount: 45.5, label: "₹45k" },
-                        ].map((item, idx) => (
-                          <div key={item.month} className="flex-1 flex flex-col items-center h-full justify-end group">
-                            <span className="text-[10px] font-bold text-[#55685D] group-hover:text-[#0C4B32] mb-1.5">
-                              {item.label}
-                            </span>
-                            <div className="w-full flex items-end justify-center h-full">
-                              <div
-                                style={{ height: `${(item.amount / 50) * 100}%` }}
-                                className={`w-full max-w-[28px] rounded-t-lg transition-all duration-300 ${idx === 5
-                                    ? "bg-[#0C4B32] shadow-xs"
-                                    : "bg-[#278449]/70 hover:bg-[#0C4B32]"
-                                  }`}
-                              />
+                          { label: "Free", count: Math.max(0, totalClients - (basicClients + proClients + enterpriseClients)) },
+                          { label: "Basic", count: basicClients },
+                          { label: "Pro", count: proClients },
+                          { label: "Enterprise", count: enterpriseClients },
+                        ].map((item) => {
+                          const maxCount = Math.max(
+                            1,
+                            totalClients - (basicClients + proClients + enterpriseClients),
+                            basicClients,
+                            proClients,
+                            enterpriseClients
+                          );
+                          return (
+                            <div key={item.label} className="flex-1 flex flex-col items-center h-full justify-end group">
+                              <span className="text-[10px] font-bold text-[#55685D] group-hover:text-[#0C4B32] mb-1.5">
+                                {item.count}
+                              </span>
+                              <div className="w-full flex items-end justify-center h-full">
+                                <div
+                                  style={{ height: `${Math.max(6, (item.count / maxCount) * 100)}%` }}
+                                  className="w-full max-w-[36px] rounded-t-lg transition-all duration-300 bg-[#0C4B32]"
+                                />
+                              </div>
+                              <span className="text-xs font-medium text-[#55685D] mt-2">
+                                {item.label}
+                              </span>
                             </div>
-                            <span className="text-xs font-medium text-[#55685D] mt-2">
-                              {item.month}
-                            </span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
 
                     <p className="text-[11px] text-[#55685D] text-center pt-1">
-                      Steady expansion driven by Farm Pro & Enterprise onboarding across Khanna and Karnal mandis.
+                      Live total revenue: ₹{liveTotalRevenue.toLocaleString("en-IN")} across {totalFarms} farms ({totalAcreage.toLocaleString()} acres).
                     </p>
                   </div>
 

@@ -37,7 +37,6 @@ import {
   Sun,
   Check,
   Globe,
-  Sparkles,
   Calendar,
   CheckSquare,
   Package,
