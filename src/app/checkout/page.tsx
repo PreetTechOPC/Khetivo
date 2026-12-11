@@ -122,6 +122,7 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialPlan = (searchParams.get("plan") || "pro").toLowerCase();
+  const isMobileSource = searchParams.get("source") === "mobile";
 
   const [selectedPlanId, setSelectedPlanId] = useState<string>(
     CHECKOUT_PLANS[initialPlan] ? initialPlan : "pro"
@@ -236,12 +237,15 @@ function CheckoutContent() {
       }
       setStatusMessage({
         type: "success",
-        text: `${plan.name} plan activated! Redirecting to dashboard...`,
+        text: `${plan.name} plan activated! Redirecting${isMobileSource ? " to Khetivo app" : " to dashboard"}...`,
       });
-      setTimeout(
-        () => router.push(`/dashboard?payment=success&plan=${encodeURIComponent(plan.name)}`),
-        1200
-      );
+      setTimeout(() => {
+        if (isMobileSource && typeof window !== "undefined") {
+          window.location.href = `khetivo://subscription-success?plan=${encodeURIComponent(plan.id)}&status=active`;
+        } else {
+          router.push(`/dashboard?payment=success&plan=${encodeURIComponent(plan.name)}`);
+        }
+      }, 1200);
       return;
     }
 
@@ -356,12 +360,15 @@ function CheckoutContent() {
             }
             setStatusMessage({
               type: "success",
-              text: `Payment successful! ${plan.name} plan activated. Redirecting...`,
+              text: `Payment successful! ${plan.name} plan activated. Redirecting${isMobileSource ? " to Khetivo app" : ""}...`,
             });
-            setTimeout(
-              () => router.push(`/dashboard?payment=success&plan=${encodeURIComponent(plan.name)}`),
-              1200
-            );
+            setTimeout(() => {
+              if (isMobileSource && typeof window !== "undefined") {
+                window.location.href = `khetivo://subscription-success?plan=${encodeURIComponent(plan.id)}&status=active`;
+              } else {
+                router.push(`/dashboard?payment=success&plan=${encodeURIComponent(plan.name)}`);
+              }
+            }, 1200);
           } catch {
             setStatusMessage({
               type: "error",

@@ -377,15 +377,17 @@ export const CropGuideScreen: React.FC<CropGuideScreenProps> = ({ onBack, farms 
 
   const inspectedCrop = crops[selectedCropIndex] || crops[0];
   const matchingTemplate =
-    CROP_TEMPLATES.find((t) => t.id === inspectedCrop.templateId) ||
-    CROP_TEMPLATES.find((t) => t.name.toLowerCase().includes(inspectedCrop.name.toLowerCase())) ||
-    CROP_TEMPLATES[0];
+    (inspectedCrop
+      ? CROP_TEMPLATES.find((t) => t.id === inspectedCrop.templateId) ||
+        CROP_TEMPLATES.find((t) => t.name.toLowerCase().includes((inspectedCrop.name || '').toLowerCase()))
+      : undefined) || CROP_TEMPLATES[0];
 
+  const currentStageStep = inspectedCrop?.stageStep ?? 1;
   const stages = matchingTemplate.stages.map((st) => {
     let status: 'completed' | 'active' | 'upcoming' = 'upcoming';
-    if (st.step < inspectedCrop.stageStep) {
+    if (st.step < currentStageStep) {
       status = 'completed';
-    } else if (st.step === inspectedCrop.stageStep) {
+    } else if (st.step === currentStageStep) {
       status = 'active';
     }
     return { ...st, status };
@@ -484,7 +486,7 @@ export const CropGuideScreen: React.FC<CropGuideScreenProps> = ({ onBack, farms 
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle}>Crop Planning & Timeline</Text>
           <Text style={styles.headerSub}>
-            Managing {crops.length} active crops across registered holdings
+            Managing {crops.length} active {crops.length === 1 ? 'crop' : 'crops'} across registered holdings
           </Text>
         </View>
         <TouchableOpacity
@@ -539,19 +541,19 @@ export const CropGuideScreen: React.FC<CropGuideScreenProps> = ({ onBack, farms 
           <View style={styles.detailCardHeader}>
             <View style={{ flex: 1 }}>
               <View style={styles.cropTitleRow}>
-                <Text style={styles.cropMainName}>{inspectedCrop.name}</Text>
-                <Text style={styles.cropVariety}>({inspectedCrop.variety})</Text>
+                <Text style={styles.cropMainName}>{inspectedCrop?.name || 'No Crop Selected'}</Text>
+                <Text style={styles.cropVariety}>({inspectedCrop?.variety || 'N/A'})</Text>
                 <View style={styles.areaBadge}>
                   <Text style={styles.areaBadgeText}>
-                    {inspectedCrop.area} {inspectedCrop.areaUnit}
+                    {inspectedCrop?.area ?? 0} {inspectedCrop?.areaUnit || 'Acres'}
                   </Text>
                 </View>
               </View>
               <Text style={styles.cropMetaLine}>
-                {inspectedCrop.season} Season • Sown: {inspectedCrop.sownDate} • Target Harvest: {inspectedCrop.harvestDate}
+                {inspectedCrop?.season || 'Rabi'} Season • Sown: {inspectedCrop?.sownDate || '-'} • Target Harvest: {inspectedCrop?.harvestDate || '-'}
               </Text>
               <Text style={styles.cropFarmLine}>
-                Holding: {inspectedCrop.farmName}
+                Holding: {inspectedCrop?.farmName || '-'}
               </Text>
             </View>
 
@@ -559,9 +561,9 @@ export const CropGuideScreen: React.FC<CropGuideScreenProps> = ({ onBack, farms 
             <View style={styles.progressBox}>
               <Text style={styles.progressLabel}>Growth Progress</Text>
               <Text style={styles.progressDays}>
-                Day {inspectedCrop.currentDay} <Text style={styles.progressTotal}>of {inspectedCrop.totalDays}</Text>
+                Day {inspectedCrop?.currentDay ?? 0} <Text style={styles.progressTotal}>of {inspectedCrop?.totalDays ?? 0}</Text>
               </Text>
-              <Text style={styles.progressStage}>{inspectedCrop.stage}</Text>
+              <Text style={styles.progressStage}>{inspectedCrop?.stage || '-'}</Text>
             </View>
           </View>
 
@@ -570,7 +572,7 @@ export const CropGuideScreen: React.FC<CropGuideScreenProps> = ({ onBack, farms 
             <View style={styles.timelineHeaderRow}>
               <Text style={styles.timelineTitle}>Crop Growth Stage Timeline</Text>
               <Text style={styles.timelineStatus}>
-                Status: <Text style={{ color: colors.primary, fontWeight: '700' }}>{inspectedCrop.health}</Text>
+                Status: <Text style={{ color: colors.primary, fontWeight: '700' }}>{inspectedCrop?.health || 'Good'}</Text>
               </Text>
             </View>
 
@@ -616,7 +618,7 @@ export const CropGuideScreen: React.FC<CropGuideScreenProps> = ({ onBack, farms 
               <View style={styles.practicesHeaderTitle}>
                 <MaterialCommunityIcons name="sprout" size={18} color={colors.primary} />
                 <Text style={styles.practicesTitleText}>
-                  Recommended Practices: Do's & Don'ts for {inspectedCrop.name}
+                  Recommended Practices: Do's & Don'ts for {inspectedCrop?.name || 'Crop'}
                 </Text>
               </View>
               <View style={styles.syncedPill}>

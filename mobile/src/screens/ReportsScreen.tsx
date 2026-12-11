@@ -364,36 +364,52 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
                   </View>
 
                   {/* Chart Bars */}
-                  <View style={styles.barGraphArea}>
-                    {[
-                      { month: 'May', inVal: 180, outVal: 75 },
-                      { month: 'Jun', inVal: 240, outVal: 110 },
-                      { month: 'Jul', inVal: 310, outVal: 95 },
-                      { month: 'Aug', inVal: 290, outVal: 120 },
-                      { month: 'Sep', inVal: 420, outVal: 140 },
-                      { month: 'Oct', inVal: 516, outVal: 121 },
-                    ].map((d) => (
-                      <View key={d.month} style={styles.barColumn}>
-                        <View style={styles.barPair}>
-                          <View
-                            style={[
-                              styles.singleBar,
-                              { height: (d.inVal / 600) * 110, backgroundColor: colors.primary },
-                            ]}
-                          />
-                          <View
-                            style={[
-                              styles.singleBar,
-                              { height: (d.outVal / 600) * 110, backgroundColor: '#E06D53' },
-                            ]}
-                          />
+                  {transactions.length === 0 ? (
+                    <Text style={[styles.chartFooterNote, { paddingVertical: 24 }]}>
+                      No financial transactions recorded yet.
+                    </Text>
+                  ) : (
+                    (() => {
+                      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                      const monthMap: Record<string, { month: string; inVal: number; outVal: number }> = {};
+                      for (const tx of transactions) {
+                        const d = new Date(tx.date || tx.$createdAt || Date.now());
+                        const label = isNaN(d.getTime()) ? 'Curr' : monthNames[d.getMonth()];
+                        if (!monthMap[label]) monthMap[label] = { month: label, inVal: 0, outVal: 0 };
+                        const amt = Number(tx.amount) || 0;
+                        const isInc = String(tx.type || '').toLowerCase() === 'income' || String(tx.type || '').toLowerCase() === 'inflow';
+                        if (isInc) monthMap[label].inVal += amt;
+                        else monthMap[label].outVal += amt;
+                      }
+                      const bars = Object.values(monthMap).slice(-6);
+                      const maxVal = Math.max(1, ...bars.map((b) => Math.max(b.inVal, b.outVal)));
+                      return (
+                        <View style={styles.barGraphArea}>
+                          {bars.map((d) => (
+                            <View key={d.month} style={styles.barColumn}>
+                              <View style={styles.barPair}>
+                                <View
+                                  style={[
+                                    styles.singleBar,
+                                    { height: Math.max(4, (d.inVal / maxVal) * 110), backgroundColor: colors.primary },
+                                  ]}
+                                />
+                                <View
+                                  style={[
+                                    styles.singleBar,
+                                    { height: Math.max(4, (d.outVal / maxVal) * 110), backgroundColor: '#E06D53' },
+                                  ]}
+                                />
+                              </View>
+                              <Text style={styles.barMonthText}>{d.month}</Text>
+                            </View>
+                          ))}
                         </View>
-                        <Text style={styles.barMonthText}>{d.month}</Text>
-                      </View>
-                    ))}
-                  </View>
+                      );
+                    })()
+                  )}
                   <Text style={styles.chartFooterNote}>
-                    Scale: ₹ Thousands (INR) • Peak realization: Oct (Harvest Settlement)
+                    Live data from {transactions.length} recorded transactions
                   </Text>
                 </View>
 
@@ -407,29 +423,51 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
                   </View>
 
                   <View style={styles.breakdownList}>
-                    {[
-                      { name: 'Seeds & Certified Nursery', amount: 28800, pct: 30, color: colors.primary },
-                      { name: 'Labor & Field Sowing Wages', amount: 24000, pct: 25, color: '#059669' },
-                      { name: 'Fertilizers & Nutrients', amount: 19400, pct: 20, color: '#F9B21B' },
-                      { name: 'Diesel & Machine Fuel', amount: 18450, pct: 19, color: '#2563EB' },
-                      { name: 'Machinery Spares & Repairs', amount: 8600, pct: 6, color: '#7C3AED' },
-                    ].map((item) => (
-                      <View key={item.name} style={styles.progressRow}>
-                        <View style={styles.progressRowHeader}>
-                          <Text style={styles.progressItemName}>{item.name}</Text>
-                          <Text style={styles.progressItemVal}>₹{item.amount.toLocaleString('en-IN')}</Text>
-                        </View>
-                        <View style={styles.progressBarTrack}>
-                          <View
-                            style={[
-                              styles.progressBarFill,
-                              { width: `${item.pct}%`, backgroundColor: item.color },
-                            ]}
-                          />
-                        </View>
-                        <Text style={styles.progressPctText}>{item.pct}% of total expense</Text>
-                      </View>
-                    ))}
+                    {(() => {
+                      const expenseTxs = transactions.filter(
+                        (tx) => String(tx.type || '').toLowerCase() !== 'income' && String(tx.type || '').toLowerCase() !== 'inflow'
+                      );
+                      if (expenseTxs.length === 0) {
+                        return (
+                          <Text style={[styles.chartFooterNote, { paddingVertical: 16 }]}>
+                            No expense transactions recorded yet.
+                          </Text>
+                        );
+                      }
+                      const catTotals: Record<string, number> = {};
+                      let expSum = 0;
+                      for (const tx of expenseTxs) {
+                        const cat = tx.category || 'General Farm Expense';
+                        const amt = Number(tx.amount) || 0;
+                        catTotals[cat] = (catTotals[cat] || 0) + amt;
+                        expSum += amt;
+                      }
+                      const palette = [colors.primary, '#059669', '#F9B21B', '#2563EB', '#7C3AED'];
+                      return Object.entries(catTotals)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 5)
+                        .map(([name, amount], idx) => {
+                          const pct = expSum > 0 ? Math.round((amount / expSum) * 100) : 0;
+                          const color = palette[idx % palette.length];
+                          return (
+                            <View key={name} style={styles.progressRow}>
+                              <View style={styles.progressRowHeader}>
+                                <Text style={styles.progressItemName}>{name}</Text>
+                                <Text style={styles.progressItemVal}>₹{amount.toLocaleString('en-IN')}</Text>
+                              </View>
+                              <View style={styles.progressBarTrack}>
+                                <View
+                                  style={[
+                                    styles.progressBarFill,
+                                    { width: `${pct}%`, backgroundColor: color },
+                                  ]}
+                                />
+                              </View>
+                              <Text style={styles.progressPctText}>{pct}% of total expense</Text>
+                            </View>
+                          );
+                        });
+                    })()}
                   </View>
 
                   <View style={styles.summaryFooterStrip}>

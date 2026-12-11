@@ -5522,7 +5522,7 @@ export default function AdminPage() {
                       </label>
                       <select
                         value={
-                          ["HyBrid Seed", "MM9", "M111", "G969", "Seed Ling"].includes(newCropRootStock)
+                          ["HyBrid Seed", "MM9", "M111", "G969", "Seedling"].includes(newCropRootStock)
                             ? newCropRootStock
                             : newCropRootStock === ""
                             ? ""
@@ -5538,11 +5538,11 @@ export default function AdminPage() {
                         <option value="MM9">MM9</option>
                         <option value="M111">M111</option>
                         <option value="G969">G969</option>
-                        <option value="Seed Ling">Seed Ling</option>
+                        <option value="Seedling">Seedling</option>
                         <option value="Others">Others</option>
                       </select>
                       {newCropRootStock !== "" &&
-                        !["HyBrid Seed", "MM9", "M111", "G969", "Seed Ling"].includes(newCropRootStock) && (
+                        !["HyBrid Seed", "MM9", "M111", "G969", "Seedling"].includes(newCropRootStock) && (
                           <input
                             type="text"
                             value={newCropRootStock === "Others" ? "" : newCropRootStock}

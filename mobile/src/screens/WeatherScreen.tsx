@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { colors } from '../theme/colors';
 import { Farm } from '../data/mockData';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -37,9 +37,15 @@ export const WeatherScreen: React.FC<WeatherScreenProps> = ({ farm, onBack }) =>
           <View style={styles.cardHeader}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               {/* GPS Telemetry Pill Badge */}
-              <View style={styles.gpsBadge}>
+              <View style={[styles.gpsBadge, Platform.OS === 'ios' && { maxWidth: '100%', flexShrink: 1 }]}>
                 <Ionicons name="location-sharp" size={13} color="#0C4B32" />
-                <Text style={styles.gpsBadgeText}>Hyper-Local Farm GPS Telemetry</Text>
+                <Text
+                  style={[styles.gpsBadgeText, Platform.OS === 'ios' && { flexShrink: 1 }]}
+                  numberOfLines={Platform.OS === 'ios' ? 1 : undefined}
+                  adjustsFontSizeToFit={Platform.OS === 'ios'}
+                >
+                  Hyper-Local Farm GPS Telemetry
+                </Text>
               </View>
 
               <Text style={styles.weatherTitle}>

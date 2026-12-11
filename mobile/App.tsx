@@ -7,6 +7,8 @@ import {
   Modal,
   ScrollView,
   BackHandler,
+  Platform,
+  Linking,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -69,6 +71,20 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(true);
 
   // Function to load all live database records from Appwrite
+  useEffect(() => {
+    const handleDeepLink = (url: string | null) => {
+      if (!url) return;
+      if (url.includes('subscription-success')) {
+        loadDatabaseData(currentUser?.id);
+        setCurrentScreen('subscription');
+      }
+    };
+
+    Linking.getInitialURL().then(handleDeepLink).catch(() => {});
+    const sub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url));
+    return () => sub.remove();
+  }, [currentUser?.id]);
+
   const loadDatabaseData = async (userId?: string) => {
     try {
       const [dbFarms, dbTxs, dbInv, dbCrops, dbAdvisories, dbEq] = await Promise.all([
@@ -624,15 +640,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    paddingTop: 8,
-    paddingBottom: 10,
+    paddingTop: Platform.OS === 'ios' ? 10 : 8,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
     borderTopWidth: 1,
     borderTopColor: '#E5ECE7',
+    borderTopLeftRadius: Platform.OS === 'ios' ? 24 : 0,
+    borderTopRightRadius: Platform.OS === 'ios' ? 24 : 0,
     elevation: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    shadowOpacity: Platform.OS === 'ios' ? 0.08 : 0.05,
+    shadowRadius: Platform.OS === 'ios' ? 12 : 8,
   },
   navTab: {
     flex: 1,

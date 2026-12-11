@@ -211,7 +211,10 @@ export default function PricingPage() {
       return;
     }
 
-    router.push(`/checkout?plan=${plan.id}`);
+    const isMobileSource =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("source") === "mobile";
+    router.push(`/checkout?plan=${plan.id}${isMobileSource ? "&source=mobile" : ""}`);
     return;
 
     try {

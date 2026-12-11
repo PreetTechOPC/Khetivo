@@ -98,8 +98,8 @@ export const SubscriptionScreen: React.FC<SubscriptionScreenProps> = ({
       return;
     }
 
-    // Purchase URL on Web Dashboard
-    const purchaseUrl = `https://khetivo.farm/dashboard?tab=subscription&plan=${plan.id}&cycle=${billingCycle}`;
+    // Purchase URL on Khetivo Website
+    const purchaseUrl = `https://khetivo.com/pricing?source=mobile&plan=${encodeURIComponent(plan.id)}`;
 
     showAlert({
       title: 'Proceed to Secure Checkout',
@@ -108,7 +108,7 @@ export const SubscriptionScreen: React.FC<SubscriptionScreenProps> = ({
       buttons: [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Open Website to Buy',
+          text: 'Open Website',
           style: 'default',
           onPress: async () => {
             try {
@@ -116,11 +116,11 @@ export const SubscriptionScreen: React.FC<SubscriptionScreenProps> = ({
               if (supported) {
                 await Linking.openURL(purchaseUrl);
               } else {
-                await Linking.openURL('https://khetivo.farm/dashboard');
+                await Linking.openURL('https://khetivo.com/pricing');
               }
             } catch (err) {
               console.warn('Could not open purchase URL:', err);
-              Linking.openURL('https://khetivo.farm');
+              Linking.openURL('https://khetivo.com/pricing');
             }
           },
         },
